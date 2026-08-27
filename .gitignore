@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Build output
+dist/
+build/
+coverage/
+.vite/
+
+# Environment — never commit anything resembling a credential
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Laravel runtime
+backend/storage/*.key
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/storage/logs/*
+backend/bootstrap/cache/*
+backend/public/hot
+backend/public/storage
+
+# Tooling caches
+.phpunit.result.cache
+.php-cs-fixer.cache
+.phpstan.cache/
+.eslintcache
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

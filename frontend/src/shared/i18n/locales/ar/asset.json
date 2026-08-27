@@ -1,0 +1,23 @@
+{
+  "search": {
+    "label": "البحث في الأصول",
+    "placeholder": "ابحث بالاسم أو المضيف أو الوسم…",
+    "resultCount": "{{count}} أصل",
+    "resultCount_other": "{{count}} أصول",
+    "empty": "لا توجد أصول مطابقة لبحثك."
+  },
+  "type": {
+    "network_device": "جهاز شبكة",
+    "server": "خادم",
+    "cloud_account": "حساب سحابي",
+    "application": "تطبيق"
+  },
+  "environment": {
+    "production": "الإنتاج",
+    "staging": "التجريب",
+    "development": "التطوير"
+  },
+  "detail": {
+    "selectPrompt": "اختر أصلاً لعرض بيانات اعتماده."
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "search": {
+    "label": "جست‌وجوی دارایی‌ها",
+    "placeholder": "جست‌وجو بر اساس نام، میزبان یا برچسب…",
+    "resultCount": "{{count}} دارایی",
+    "resultCount_other": "{{count}} دارایی",
+    "empty": "هیچ دارایی‌ای با جست‌وجوی شما مطابقت ندارد."
+  },
+  "type": {
+    "network_device": "تجهیز شبکه",
+    "server": "سرور",
+    "cloud_account": "حساب ابری",
+    "application": "برنامه"
+  },
+  "environment": {
+    "production": "عملیاتی",
+    "staging": "پیش‌تولید",
+    "development": "توسعه"
+  },
+  "detail": {
+    "selectPrompt": "برای دیدن گذرواژه‌ها یک دارایی را انتخاب کنید."
+  }
+}

@@ -1,0 +1,306 @@
+openapi: 3.1.0
+
+info:
+  title: ITAAM API
+  version: 1.0.0
+  summary: IT Asset Access Management System
+  description: |
+    Single source of truth for the ITAAM API contract. TypeScript types for the SPA are generated
+    from this document (`npm run api:types`), and CI fails if the generated file is out of date —
+    so the contract cannot drift from the client.
+
+    **Envelope.** Every response uses one of two shapes:
+      - success: `{ "data": …, "meta": { … } }`
+      - failure: `{ "errors": [ { "code", "title", "detail", "source" } ], "meta": { … } }`
+
+    **Transport.** TLS 1.3 is mandatory. Requests over plaintext HTTP are refused at the edge.
+
+    **Secrets.** Exactly one operation in this document returns credential plaintext:
+    `revealCredential`. Every other operation returns metadata only.
+
+servers:
+  - url: /api/v1
+    description: Same-origin. The SPA is served by the same ingress, so no CORS and no absolute host.
+
+security:
+  - sanctumSession: []
+
+tags:
+  - name: Vault
+    description: Credential storage and retrieval
+  - name: Asset
+    description: IT asset inventory
+  - name: Audit
+    description: Immutable audit trail
+
+paths:
+  /assets:
+    get:
+      operationId: listAssets
+      tags: [Asset]
+      summary: Search the asset inventory
+      description: Metadata only. Requires `asset.metadata.view`, which all three roles hold.
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 200 }
+          description: Trigram match against name, host address and tags.
+        - name: environment
+          in: query
+          schema: { $ref: '#/components/schemas/Environment' }
+      responses:
+        '200':
+          description: Matching assets
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Asset' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /assets/{assetId}/credentials:
+    parameters:
+      - $ref: '#/components/parameters/AssetId'
+    get:
+      operationId: listAssetCredentials
+      tags: [Vault]
+      summary: List the credentials attached to an asset
+      description: |
+        Returns labels, types and rotation dates. **Never returns secret material** — the response
+        schema has no field capable of carrying it.
+      responses:
+        '200':
+          description: Credential metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/CredentialSummary' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /assets/{assetId}/credentials/{credentialId}/reveal:
+    parameters:
+      - $ref: '#/components/parameters/AssetId'
+      - $ref: '#/components/parameters/CredentialId'
+    get:
+      operationId: revealCredential
+      tags: [Vault]
+      summary: Decrypt and return one credential
+      description: |
+        The only operation that returns plaintext.
+
+        Preconditions, all enforced server-side:
+          1. authenticated Sanctum session that has passed the MFA gate;
+          2. `vault.credential.reveal_any`, **or** `vault.credential.reveal` together with an
+             unexpired assignment to this asset (direct or via group);
+          3. the `X-Confirm-Reveal` header, which proves deliberate intent and prevents a link
+             prefetch or speculative GET from triggering a decryption;
+          4. the per-user rate limit (default 10/minute) has not been exhausted.
+
+        Every call — successful or refused — writes an immutable audit entry synchronously. If the
+        audit write fails, the request fails and no plaintext is returned.
+
+        The response carries `Cache-Control: no-store` so neither the browser nor a corporate
+        proxy retains it.
+      parameters:
+        - name: X-Confirm-Reveal
+          in: header
+          required: true
+          schema: { type: string, enum: ['true'] }
+          description: Explicit user confirmation. Absent ⇒ 400.
+      responses:
+        '200':
+          description: Decrypted credential
+          headers:
+            Cache-Control:
+              schema: { type: string }
+              description: Always `no-store, no-cache, max-age=0, must-revalidate, private`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/RevealedCredential' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '400':
+          description: Confirmation header missing
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403':
+          description: |
+            Role lacks the reveal permission, or the asset is not assigned to this user. The body
+            does not distinguish the two — that difference is recorded in the audit log only.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500':
+          description: Authenticated decryption failed. Treated as a potential integrity attack.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '503':
+          description: The KMS is unreachable. The application fails closed rather than degrading.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+components:
+  securitySchemes:
+    sanctumSession:
+      type: apiKey
+      in: cookie
+      name: itaam_session
+      description: Laravel Sanctum SPA session cookie, httpOnly, SameSite=Lax, Secure.
+
+  parameters:
+    AssetId:
+      name: assetId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CredentialId:
+      name: credentialId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  schemas:
+    Meta:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+          description: Correlates the response with the audit entry and the application log.
+
+    Environment:
+      type: string
+      enum: [production, staging, development]
+
+    AssetType:
+      type: string
+      enum: [network_device, server, cloud_account, application]
+
+    CredentialType:
+      type: string
+      enum: [password, api_key, ssh_private_key, certificate]
+
+    Asset:
+      type: object
+      required: [id, name, asset_type, environment, tags, credential_count, is_assigned_to_viewer]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        asset_type: { $ref: '#/components/schemas/AssetType' }
+        environment: { $ref: '#/components/schemas/Environment' }
+        host_address: { type: [string, 'null'] }
+        tags:
+          type: array
+          items: { type: string }
+        credential_count: { type: integer, minimum: 0 }
+        is_assigned_to_viewer:
+          type: boolean
+          description: Whether the caller holds a reveal assignment. Drives UI affordances only.
+
+    CredentialSummary:
+      type: object
+      description: Non-secret projection. Has no field able to carry plaintext.
+      required: [credential_id, asset_id, label, credential_type, is_single_line]
+      properties:
+        credential_id: { type: string, format: uuid }
+        asset_id: { type: string, format: uuid }
+        label: { type: string }
+        credential_type: { $ref: '#/components/schemas/CredentialType' }
+        username_hint:
+          type: [string, 'null']
+          description: Non-secret. The username is not treated as confidential; the secret is.
+        is_single_line: { type: boolean }
+        rotated_at: { type: [string, 'null'], format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+
+    RevealedCredential:
+      allOf:
+        - $ref: '#/components/schemas/CredentialSummary'
+        - type: object
+          required: [asset_name, secret, revealed_at, auto_hide_seconds]
+          properties:
+            asset_name: { type: string }
+            secret:
+              type: string
+              description: |
+                Plaintext. Present in this schema and nowhere else in the document.
+                Clients must not cache, log, or persist it.
+            revealed_at: { type: string, format: date-time }
+            auto_hide_seconds:
+              type: integer
+              minimum: 5
+              maximum: 300
+              description: |
+                Server-driven auto-hide window (default 30). It is an administrator-configurable
+                security setting, so the client must not decide it.
+
+    ErrorEnvelope:
+      type: object
+      required: [errors, meta]
+      properties:
+        errors:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [code, title]
+            properties:
+              code:
+                type: string
+                description: Stable machine-readable code. Clients branch on this, never on `title`.
+                examples: [vault.reveal_forbidden, vault.credential_not_found, validation.failed]
+              title: { type: string }
+              detail: { type: string }
+              source:
+                type: object
+                properties:
+                  pointer: { type: string }
+        meta: { $ref: '#/components/schemas/Meta' }
+
+  responses:
+    Unauthenticated:
+      description: No valid session, or the idle/absolute session lifetime has elapsed.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Forbidden:
+      description: Authenticated but not authorized for this resource.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    NotFound:
+      description: The resource does not exist, or the caller may not know that it does.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    RateLimited:
+      description: Rate limit exhausted.
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }

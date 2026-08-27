@@ -1,0 +1,103 @@
+# Local development environment.
+#
+# Uses HashiCorp Vault in dev mode as the KMS so the envelope-encryption path is
+# exercised end to end locally, exactly as it will be in production. Developers
+# never hold a real cloud key, and no code path differs between environments.
+
+name: itaam
+
+services:
+  api:
+    build:
+      context: ./backend
+      dockerfile: ../docker/api.Dockerfile
+    environment:
+      APP_ENV: local
+      APP_DEBUG: 'true'
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_DATABASE: itaam
+      DB_USERNAME: itaam
+      DB_PASSWORD: local_development_only
+      REDIS_HOST: redis
+      CACHE_STORE: redis
+      SESSION_DRIVER: redis
+      QUEUE_CONNECTION: redis
+      VAULT_KMS_DRIVER: hashicorp
+      VAULT_HASHICORP_ADDR: http://vault:8200
+      VAULT_TRANSIT_KEY_NAME: itaam-kek
+      VAULT_KEK_VERSION: v1
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      vault: { condition: service_started }
+    ports:
+      - '8080:8080'
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: ../docker/api.Dockerfile
+    command: php artisan queue:work redis --tries=3 --max-time=3600
+    environment:
+      DB_HOST: postgres
+      REDIS_HOST: redis
+      VAULT_KMS_DRIVER: hashicorp
+      VAULT_HASHICORP_ADDR: http://vault:8200
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      api: { condition: service_started }
+
+  spa:
+    build:
+      context: ./frontend
+      dockerfile: ../docker/spa.Dockerfile
+    ports:
+      - '5173:8080'
+    depends_on:
+      - api
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: itaam
+      POSTGRES_USER: itaam
+      POSTGRES_PASSWORD: local_development_only
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init-extensions.sql:/docker-entrypoint-initdb.d/10-extensions.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U itaam -d itaam']
+      interval: 5s
+      retries: 10
+    ports:
+      - '5432:5432'
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 10
+
+  # Dev-mode Vault. Its root token is ephemeral and exists only in this container;
+  # in staging and production the application authenticates with a workload identity
+  # and there is no token to store anywhere.
+  vault:
+    image: hashicorp/vault:1.17
+    cap_add: [IPC_LOCK]
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: local-development-root
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+    ports:
+      - '8200:8200'
+
+volumes:
+  postgres-data:
+  redis-data:

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+         failOnWarning="true"
+         failOnRisky="true"
+         failOnDeprecation="true"
+         beStrictAboutOutputDuringTests="true"
+         cacheDirectory=".phpunit.cache">
+
+    <!--
+        One test suite per module. Coverage thresholds are applied per suite, so Vault and Auth
+        can be gated at the 80% the specification requires without forcing the same bar on
+        modules where it would be ceremony.
+    -->
+    <testsuites>
+        <testsuite name="vault">
+            <directory>Modules/Vault/Tests</directory>
+        </testsuite>
+        <testsuite name="auth">
+            <directory>Modules/Auth/Tests</directory>
+        </testsuite>
+        <testsuite name="identity">
+            <directory>Modules/Identity/Tests</directory>
+        </testsuite>
+        <testsuite name="asset">
+            <directory>Modules/Asset/Tests</directory>
+        </testsuite>
+        <testsuite name="audit">
+            <directory>Modules/Audit/Tests</directory>
+        </testsuite>
+    </testsuites>
+
+    <source>
+        <include>
+            <directory>Modules</directory>
+            <directory>app</directory>
+        </include>
+        <exclude>
+            <directory>Modules/*/Database/Migrations</directory>
+            <directory>Modules/*/Tests</directory>
+        </exclude>
+    </source>
+
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="VAULT_KMS_DRIVER" value="in_memory"/>
+        <env name="VAULT_KEK_VERSION" value="v1"/>
+        <!-- Deterministic chaining key: tests assert the chain, never the secrecy of this value. -->
+        <env name="AUDIT_HMAC_KEY" value="testing-only-audit-chain-key"/>
+    </php>
+</phpunit>

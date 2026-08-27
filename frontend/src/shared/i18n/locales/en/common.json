@@ -1,0 +1,32 @@
+{
+  "app": {
+    "name": "ITAAM",
+    "tagline": "IT Asset Access Management"
+  },
+  "action": {
+    "copy": "Copy",
+    "copied": "Copied",
+    "cancel": "Cancel",
+    "search": "Search",
+    "close": "Close"
+  },
+  "state": {
+    "loading": "Loading",
+    "empty": "Nothing to show",
+    "error": "Something went wrong"
+  },
+  "theme": {
+    "toggle": "Toggle colour theme",
+    "dark": "Dark",
+    "light": "Light"
+  },
+  "language": {
+    "label": "Language",
+    "select": "Select language"
+  },
+  "role": {
+    "administrator": "Administrator",
+    "password_user": "Password User",
+    "auditor": "Auditor"
+  }
+}

@@ -1,0 +1,87 @@
+deptrac:
+  paths:
+    - ./Modules
+    - ./app
+
+  # Architecture that is not tested is architecture that does not exist. This file is what turns
+  # "modular monolith" from a naming convention into an enforced constraint: CI fails when a module
+  # reaches past another module's published contracts.
+  layers:
+    - name: Support
+      collectors:
+        - { type: directory, value: app/Support/.* }
+
+    - name: AuthContracts
+      collectors:
+        - { type: directory, value: Modules/Auth/(Contracts|Events)/.* }
+    - name: Auth
+      collectors:
+        - { type: directory, value: Modules/Auth/.* }
+
+    - name: IdentityContracts
+      collectors:
+        - { type: directory, value: Modules/Identity/(Contracts|Events|Enums|DataTransferObjects)/.* }
+    - name: Identity
+      collectors:
+        - { type: directory, value: Modules/Identity/.* }
+
+    - name: VaultContracts
+      collectors:
+        - { type: directory, value: Modules/Vault/(Contracts|Events)/.* }
+    - name: Vault
+      collectors:
+        - { type: directory, value: Modules/Vault/.* }
+
+    - name: AssetContracts
+      collectors:
+        - { type: directory, value: Modules/Asset/(Contracts|Events|Enums|DataTransferObjects)/.* }
+    - name: Asset
+      collectors:
+        - { type: directory, value: Modules/Asset/.* }
+
+    - name: AuditContracts
+      collectors:
+        - { type: directory, value: Modules/Audit/(Contracts|Enums|ValueObjects)/.* }
+    - name: Audit
+      collectors:
+        - { type: directory, value: Modules/Audit/.* }
+
+    - name: I18nContracts
+      collectors:
+        - { type: directory, value: Modules/I18n/(Contracts|Events)/.* }
+    - name: I18n
+      collectors:
+        - { type: directory, value: Modules/I18n/.* }
+
+    - name: SystemContracts
+      collectors:
+        - { type: directory, value: Modules/System/(Contracts|Enums)/.* }
+    - name: System
+      collectors:
+        - { type: directory, value: Modules/System/.* }
+
+  ruleset:
+    Support: ~
+
+    # Identity and System are leaf modules: they depend on nothing else in the domain, which is
+    # what keeps the dependency graph acyclic by construction.
+    Identity: [IdentityContracts, AuditContracts, Support]
+    System: [SystemContracts, Support]
+
+    # Audit listens and records. It depends on the event objects it consumes and nothing more.
+    Audit: [AuditContracts, VaultContracts, AuthContracts, AssetContracts, IdentityContracts, Support]
+
+    Auth: [AuthContracts, IdentityContracts, AuditContracts, SystemContracts, Support]
+    Asset: [AssetContracts, IdentityContracts, AuditContracts, SystemContracts, Support]
+    I18n: [I18nContracts, SystemContracts, Support]
+
+    # The critical pair: Vault may see Asset's contracts, never Asset's models.
+    Vault: [VaultContracts, AssetContracts, IdentityContracts, AuditContracts, SystemContracts, Support]
+
+    AuthContracts: ~
+    IdentityContracts: ~
+    VaultContracts: ~
+    AssetContracts: ~
+    AuditContracts: ~
+    I18nContracts: ~
+    SystemContracts: ~

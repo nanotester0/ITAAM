@@ -1,0 +1,39 @@
+{
+  "reveal": {
+    "show": "Show",
+    "hide": "Hide",
+    "decrypting": "Decrypting",
+    "hidesIn": "Hides in {{count}}s",
+    "valueHidden": "Credential hidden",
+    "valueVisible": "Credential revealed",
+    "noUsername": "No username recorded",
+    "noPermission": "Reveal not permitted",
+    "neverRotated": "Never rotated",
+    "rotatedOn": "Rotated {{date}}",
+    "confirmTitle": "Reveal “{{label}}”?",
+    "confirmBody": "The credential will be decrypted and this action will be recorded in the audit log against your account.",
+    "confirmAction": "Reveal credential",
+    "showAriaLabel": "Reveal the credential for {{label}}",
+    "hideAriaLabel": "Hide the credential for {{label}}",
+    "copyAriaLabel": "Copy the credential for {{label}} to the clipboard"
+  },
+  "credentialType": {
+    "password": "Password",
+    "api_key": "API key",
+    "ssh_private_key": "SSH key",
+    "certificate": "Certificate"
+  },
+  "errors": {
+    "generic": "The credential could not be revealed.",
+    "vault": {
+      "reveal_forbidden": "You are not assigned to this asset.",
+      "credential_not_found": "This credential no longer exists.",
+      "decryption_failed": "Integrity check failed. Security has been notified.",
+      "key_unavailable": "The key service is unavailable. Try again shortly."
+    }
+  },
+  "list": {
+    "title": "Credentials",
+    "empty": "This asset has no stored credentials."
+  }
+}
