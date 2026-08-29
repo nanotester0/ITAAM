@@ -1,0 +1,9 @@
+---
+- name: Clone the ITAAM repository
+  ansible.builtin.git:
+    repo: "{{ itaam_git_repo }}"
+    dest: "{{ itaam_release_path }}"
+    version: "{{ itaam_git_version }}"
+    force: true
+  become: true
+  become_user: "{{ itaam_app_user }}"

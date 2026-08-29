@@ -1,0 +1,104 @@
+---
+- name: Require a database password
+  ansible.builtin.assert:
+    that:
+      - itaam_db_password | length >= 16
+    fail_msg: >-
+      Set itaam_db_password (length >= 16) in an ansible-vault file.
+      See group_vars/all.vault.yml.example.
+
+- name: Install postgresql-common (PGDG helper)
+  ansible.builtin.apt:
+    name: postgresql-common
+    state: present
+
+- name: Ensure PGDG keyrings directory exists
+  ansible.builtin.file:
+    path: /usr/share/postgresql-common/pgdg
+    state: directory
+    mode: "0755"
+
+- name: Install PGDG signing key
+  ansible.builtin.get_url:
+    url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+    dest: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+    mode: "0644"
+
+- name: Add PGDG APT repository (DEB822)
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/pgdg.sources
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: https://apt.postgresql.org/pub/repos/apt
+      Suites: {{ itaam_ubuntu_codename }}-pgdg
+      Architectures: {{ 'amd64' if ansible_facts['architecture'] in ['x86_64', 'amd64'] else 'arm64' }}
+      Components: main
+      Signed-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+
+- name: Install PostgreSQL {{ itaam_postgresql_version }}
+  ansible.builtin.apt:
+    name:
+      - "postgresql-{{ itaam_postgresql_version }}"
+      - "postgresql-contrib-{{ itaam_postgresql_version }}"
+    state: present
+    update_cache: true
+
+- name: Enable PostgreSQL
+  ansible.builtin.service:
+    name: postgresql
+    state: started
+    enabled: true
+
+- name: Restrict listen_addresses to localhost
+  ansible.builtin.lineinfile:
+    path: "/etc/postgresql/{{ itaam_postgresql_version }}/main/postgresql.conf"
+    regexp: "^#?listen_addresses\\s*="
+    line: "listen_addresses = '{{ itaam_postgres_listen }}'"
+  notify: Reload postgresql
+
+- name: Check whether the ITAAM role exists
+  ansible.builtin.command:
+    cmd: "psql -tAc \"SELECT 1 FROM pg_roles WHERE rolname='{{ itaam_db_user }}'\""
+  become: true
+  become_user: postgres
+  register: itaam_pg_role
+  changed_when: false
+
+- name: Create ITAAM PostgreSQL role
+  ansible.builtin.command:
+    cmd: >-
+      psql -c "CREATE USER {{ itaam_db_user }} WITH PASSWORD '{{ itaam_db_password }}' LOGIN"
+  become: true
+  become_user: postgres
+  when: itaam_pg_role.stdout | trim != "1"
+  no_log: true
+  changed_when: true
+
+- name: Check whether the ITAAM database exists
+  ansible.builtin.command:
+    cmd: "psql -tAc \"SELECT 1 FROM pg_database WHERE datname='{{ itaam_db_name }}'\""
+  become: true
+  become_user: postgres
+  register: itaam_pg_db
+  changed_when: false
+
+- name: Create ITAAM database
+  ansible.builtin.command:
+    cmd: "psql -c \"CREATE DATABASE {{ itaam_db_name }} OWNER {{ itaam_db_user }}\""
+  become: true
+  become_user: postgres
+  when: itaam_pg_db.stdout | trim != "1"
+  changed_when: true
+
+- name: Install required extensions
+  ansible.builtin.command:
+    cmd: "psql -d {{ itaam_db_name }} -c \"{{ item }}\""
+  become: true
+  become_user: postgres
+  loop:
+    - CREATE EXTENSION IF NOT EXISTS pg_trgm
+    - CREATE EXTENSION IF NOT EXISTS citext
+    - CREATE EXTENSION IF NOT EXISTS pgcrypto
+  register: itaam_pg_ext
+  changed_when: "'CREATE EXTENSION' in itaam_pg_ext.stdout"

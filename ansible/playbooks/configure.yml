@@ -1,0 +1,34 @@
+---
+- name: Configure data plane (PostgreSQL 16, Redis)
+  hosts: data
+  gather_facts: true
+  tags: [configure, data]
+  roles:
+    - role: postgresql
+      tags: [postgresql]
+    - role: redis
+      tags: [redis]
+
+- name: Configure local KMS (HashiCorp Vault, optional)
+  hosts: kms
+  gather_facts: true
+  tags: [configure, kms]
+  roles:
+    - role: vault_kms
+      tags: [vault]
+      when: itaam_vault_install | bool
+
+- name: Configure application runtime (PHP 8.3, Nginx, Node.js)
+  hosts: app
+  gather_facts: true
+  tags: [configure, app]
+  roles:
+    - role: php
+      tags: [php]
+    - role: composer
+      tags: [composer]
+    - role: nodejs
+      tags: [nodejs]
+    - role: nginx
+      tags: [nginx]
+  when: itaam_runtime == "native"

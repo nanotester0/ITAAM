@@ -1,0 +1,12 @@
+---
+- name: Provision Ubuntu 26.04 hosts
+  hosts: itaam
+  gather_facts: true
+  tags: [provision]
+  roles:
+    - role: preflight
+      tags: [preflight]
+    - role: common
+      tags: [common]
+    - role: firewall
+      tags: [firewall]

@@ -638,5 +638,6 @@ For those, see the architecture non-goals in [Deliverable 1 §8](./01-architectu
 ---
 
 **Previous:** [Installation — Ubuntu 26.04](./05-installation-ubuntu-26.04.md) ·
+**Next:** [Ansible — Ubuntu 26.04](./07-ansible-ubuntu-26.04.md) ·
 **Contract:** [`api/openapi.yaml`](../api/openapi.yaml) ·
 **Index:** [README](../README.md)

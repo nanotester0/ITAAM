@@ -1,0 +1,13 @@
+---
+- name: List release directories
+  ansible.builtin.command:
+    cmd: "ls -1 {{ itaam_releases_dir }}"
+  register: itaam_release_list
+  changed_when: false
+
+- name: Remove releases beyond the retention window
+  ansible.builtin.file:
+    path: "{{ itaam_releases_dir }}/{{ item }}"
+    state: absent
+  loop: "{{ (itaam_release_list.stdout_lines | sort)[:-itaam_keep_releases] }}"
+  when: itaam_release_list.stdout_lines | length > itaam_keep_releases

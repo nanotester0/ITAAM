@@ -1,0 +1,5 @@
+---
+itaam_firewall_ssh_port: 22
+itaam_http_port: 80
+itaam_https_port: 443
+itaam_tls_enabled: false

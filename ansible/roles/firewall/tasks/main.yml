@@ -1,0 +1,38 @@
+---
+- name: Install UFW
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Default deny incoming
+  ansible.posix.ufw:
+    direction: incoming
+    policy: deny
+
+- name: Default allow outgoing
+  ansible.posix.ufw:
+    direction: outgoing
+    policy: allow
+
+- name: Allow SSH
+  ansible.posix.ufw:
+    rule: allow
+    port: "{{ itaam_firewall_ssh_port }}"
+    proto: tcp
+
+- name: Allow HTTP
+  ansible.posix.ufw:
+    rule: allow
+    port: "{{ itaam_http_port }}"
+    proto: tcp
+
+- name: Allow HTTPS
+  ansible.posix.ufw:
+    rule: allow
+    port: "{{ itaam_https_port }}"
+    proto: tcp
+  when: itaam_tls_enabled | bool
+
+- name: Enable UFW
+  ansible.posix.ufw:
+    state: enabled

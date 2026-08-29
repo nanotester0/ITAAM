@@ -1,0 +1,18 @@
+---
+itaam_ubuntu_codename: resolute
+itaam_docker_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+itaam_docker_conflicting_packages:
+  - docker.io
+  - docker-doc
+  - docker-compose
+  - docker-compose-v2
+  - podman-docker
+  - containerd
+  - runc
+itaam_compose_project_dir: "{{ itaam_app_home }}/compose"
+itaam_compose_start_data_plane: true

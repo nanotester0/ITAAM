@@ -1,0 +1,43 @@
+---
+- name: Check for artisan on the active release
+  ansible.builtin.stat:
+    path: "{{ itaam_release_path }}/backend/artisan"
+  register: itaam_artisan_unit
+
+- name: Install queue worker unit
+  ansible.builtin.template:
+    src: itaam-queue.service.j2
+    dest: /etc/systemd/system/itaam-queue.service
+    mode: "0644"
+  notify: Restart itaam-queue
+  when:
+    - itaam_queue_enabled | bool
+    - itaam_artisan_unit.stat.exists
+
+- name: Install scheduler unit
+  ansible.builtin.template:
+    src: itaam-scheduler.service.j2
+    dest: /etc/systemd/system/itaam-scheduler.service
+    mode: "0644"
+  notify: Restart itaam-scheduler
+  when:
+    - itaam_scheduler_enabled | bool
+    - itaam_artisan_unit.stat.exists
+
+- name: Enable queue worker
+  ansible.builtin.systemd:
+    name: itaam-queue
+    enabled: true
+    daemon_reload: true
+  when:
+    - itaam_queue_enabled | bool
+    - itaam_artisan_unit.stat.exists
+
+- name: Enable scheduler
+  ansible.builtin.systemd:
+    name: itaam-scheduler
+    enabled: true
+    daemon_reload: true
+  when:
+    - itaam_scheduler_enabled | bool
+    - itaam_artisan_unit.stat.exists

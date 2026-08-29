@@ -1,0 +1,20 @@
+[Unit]
+Description=ITAAM scheduler
+After=network.target redis-server.service postgresql.service
+
+[Service]
+Type=simple
+User={{ itaam_app_user }}
+Group={{ itaam_app_group }}
+WorkingDirectory={{ itaam_current_dir }}/backend
+ExecStart=/usr/bin/php{{ itaam_php_version }} artisan schedule:work
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths={{ itaam_current_dir }}/backend/storage {{ itaam_current_dir }}/backend/bootstrap/cache {{ itaam_log_dir }}
+
+[Install]
+WantedBy=multi-user.target

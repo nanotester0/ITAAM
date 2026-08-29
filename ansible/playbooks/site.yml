@@ -1,0 +1,16 @@
+---
+# Full native path: bootstrap OS → configure services → deploy the application.
+#   cd ansible
+#   ansible-playbook playbooks/site.yml -i inventories/staging/hosts.yml --ask-vault-pass
+#
+# Docker data-plane alternative:
+#   ansible-playbook playbooks/docker.yml -i inventories/staging/hosts.yml
+
+- name: ITAAM provision
+  import_playbook: provision.yml
+
+- name: ITAAM configure
+  import_playbook: configure.yml
+
+- name: ITAAM deploy
+  import_playbook: deploy.yml

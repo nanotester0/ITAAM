@@ -1,0 +1,21 @@
+---
+- name: Install Node.js and npm from Ubuntu
+  ansible.builtin.apt:
+    name:
+      - nodejs
+      - npm
+    state: present
+
+- name: Read Node.js version
+  ansible.builtin.command: node -v
+  register: itaam_node_version
+  changed_when: false
+
+- name: Require Node.js {{ itaam_nodejs_major }} or newer
+  ansible.builtin.assert:
+    that:
+      - itaam_node_version.stdout | regex_replace('^v', '') is version(itaam_nodejs_major | string, '>=')
+    fail_msg: >-
+      Node.js {{ itaam_nodejs_major }}+ is required (frontend engines.node).
+      This host has {{ itaam_node_version.stdout }}.
+    success_msg: "Node.js {{ itaam_node_version.stdout }} satisfies >={{ itaam_nodejs_major }}."

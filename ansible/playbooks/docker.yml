@@ -1,0 +1,10 @@
+---
+- name: Provision Docker Engine and the Compose data plane
+  hosts: itaam
+  gather_facts: true
+  tags: [docker]
+  roles:
+    - role: preflight
+    - role: common
+    - role: firewall
+    - role: docker

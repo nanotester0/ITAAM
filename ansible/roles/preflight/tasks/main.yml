@@ -1,0 +1,24 @@
+---
+- name: Require Ubuntu 26.04 LTS (Resolute)
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['distribution_version'] is version(itaam_ubuntu_version, '==')
+    fail_msg: >-
+      ITAAM playbooks target Ubuntu {{ itaam_ubuntu_version }} ({{ itaam_ubuntu_codename }}).
+      This host reports {{ ansible_facts['distribution'] }}
+      {{ ansible_facts['distribution_version'] | default('unknown') }}.
+    success_msg: "Ubuntu {{ itaam_ubuntu_version }} confirmed."
+
+- name: Require a 64-bit architecture
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['architecture'] in ['x86_64', 'amd64', 'aarch64', 'arm64']
+    fail_msg: "Unsupported architecture {{ ansible_facts['architecture'] }}."
+
+- name: Require Python 3 on the target
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['python']['version']['major'] | int == 3
+    fail_msg: "Python 3 is required on the target."

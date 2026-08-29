@@ -1,0 +1,6 @@
+---
+itaam_php_version: "8.3"
+itaam_ubuntu_codename: resolute
+itaam_php_packages: []
+itaam_php_security_ini_src: "{{ itaam_repo_root }}/docker/php/security.ini"
+itaam_php_opcache_ini_src: "{{ itaam_repo_root }}/docker/php/opcache.ini"

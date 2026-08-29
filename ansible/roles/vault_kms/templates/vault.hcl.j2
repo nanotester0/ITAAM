@@ -1,0 +1,15 @@
+# Local/staging only. Production authenticates to an external KMS with
+# workload identity — this unit must not exist there.
+ui = false
+
+listener "tcp" {
+  address     = "127.0.0.1:8200"
+  tls_disable = 1
+}
+
+storage "file" {
+  path = "{{ itaam_config_dir }}/vault-data"
+}
+
+api_addr = "{{ itaam_vault_addr }}"
+disable_mlock = false

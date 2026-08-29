@@ -37,3 +37,10 @@ backend/public/storage
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Ansible — encrypted secrets and generated passwords never belong in Git
+ansible/.vault_pass
+ansible/**/*.vault.yml
+!ansible/**/*.vault.yml.example
+ansible/inventories/**/.passwords/
+ansible/*.retry

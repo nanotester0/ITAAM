@@ -1,0 +1,22 @@
+---
+itaam_app_user: itaam
+itaam_app_group: itaam
+itaam_app_home: /opt/itaam
+itaam_config_dir: /etc/itaam
+itaam_log_dir: /var/log/itaam
+itaam_unattended_upgrades: true
+itaam_install_fail2ban: true
+itaam_apt_upgrade: false
+itaam_common_packages:
+  - ca-certificates
+  - curl
+  - git
+  - gnupg
+  - lsb-release
+  - unzip
+  - rsync
+  - python3
+  - acl
+  - chrony
+  - dbus
+  - apt-transport-https

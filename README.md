@@ -19,6 +19,7 @@ Read in order — each deliverable justifies its decisions against the stated pr
 | 4 | **[Credential Retrieval Flow](docs/04-credential-retrieval-flow.md)** | Complete backend + frontend implementation walkthrough |
 | 5 | **[Installation — Ubuntu 26.04 LTS](docs/05-installation-ubuntu-26.04.md)** | Step-by-step host install, Docker Engine + Compose, native PHP 8.3 / PostgreSQL 16 / Redis |
 | 6 | **[User and Administrator Guide](docs/06-user-and-administrator-guide.md)** | Console, roles, reveal/copy, sessions, Password User, Auditor, Administrator operations |
+| 7 | **[Ansible — Ubuntu 26.04](docs/07-ansible-ubuntu-26.04.md)** | Provision, configure, and deploy with Ansible (native PHP-FPM or Docker Engine) |
 
 The API contract lives in **[`api/openapi.yaml`](api/openapi.yaml)** (OpenAPI 3.1) and is the single
 source of truth from which the SPA's TypeScript types are generated. Interactive **Swagger UI** is
@@ -79,6 +80,14 @@ docker compose up --build                   # full stack, once API/SPA images bu
 # SPA http://localhost:5173 · API http://localhost:8080
 ```
 
+Ansible (Ubuntu 26.04 VM over SSH) — see **[docs/07-ansible-ubuntu-26.04.md](docs/07-ansible-ubuntu-26.04.md)**:
+
+```bash
+cd ansible
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook playbooks/site.yml -i inventories/staging/hosts.yml --ask-vault-pass
+```
+
 ---
 
 ## Stack
@@ -92,7 +101,7 @@ docker compose up --build                   # full stack, once API/SPA images bu
 | Server state | TanStack Query · Client state: Zustand (identity + UI preferences only) |
 | i18n | react-i18next, namespace per module — English (LTR), Arabic (RTL), Persian (RTL) |
 | Contract | OpenAPI 3.1 → generated TypeScript types · in-app Swagger UI |
-| Delivery | Multi-stage Docker, Kubernetes-ready, GitHub Actions |
+| Delivery | Multi-stage Docker, Ansible (Ubuntu 26.04), Kubernetes-ready, GitHub Actions |
 
 > **CI:** the pipeline lives at [`ci/github-actions.yml`](ci/github-actions.yml). Copy it to
 > `.github/workflows/ci.yml` to activate — it is kept outside that directory on this branch only
@@ -131,7 +140,8 @@ frontend/                   React SPA (runnable)
   src/shared/               api client · rbac · ui · i18n · hooks
   mocks/                    Dev-only API mock (Vite middleware, never bundled)
 docker/                     Multi-stage Dockerfiles, Nginx + PHP hardening
-docs/                       Architecture, install, user/administrator guide
+docs/                       Architecture, install, operator guide, Ansible
+ansible/                    Ubuntu 26.04 provision / configure / deploy
 ci/github-actions.yml       Lint → static analysis → tests → SAST → image scan
 ```
 

@@ -1006,6 +1006,7 @@ sudo rm -f /etc/apt/sources.list.d/php.list \
 | [Project structure](./03-project-structure.md) | Where to put the next file |
 | [Credential retrieval flow](./04-credential-retrieval-flow.md) | The path you just clicked in the UI |
 | [User and Administrator Guide](./06-user-and-administrator-guide.md) | How to operate the console and administer the vault |
+| [Ansible — Ubuntu 26.04](./07-ansible-ubuntu-26.04.md) | The same host steps, automated |
 | [`api/openapi.yaml`](../api/openapi.yaml) | HTTP contract (Swagger UI at `/docs`) |
 | [`docker-compose.yml`](../docker-compose.yml) | The Docker map |
 

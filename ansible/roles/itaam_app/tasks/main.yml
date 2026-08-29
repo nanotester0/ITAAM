@@ -1,0 +1,61 @@
+---
+- name: Require database and Redis passwords
+  ansible.builtin.assert:
+    that:
+      - itaam_db_password | length >= 16
+      - itaam_redis_password | length >= 16
+    fail_msg: Set itaam_db_password and itaam_redis_password via ansible-vault.
+
+- name: Set release identity
+  ansible.builtin.set_fact:
+    itaam_release_path: "{{ itaam_releases_dir }}/{{ ansible_date_time.epoch }}"
+
+- name: Create releases directory
+  ansible.builtin.file:
+    path: "{{ itaam_releases_dir }}"
+    state: directory
+    owner: "{{ itaam_app_user }}"
+    group: "{{ itaam_app_group }}"
+    mode: "0755"
+
+- name: Create this release directory
+  ansible.builtin.file:
+    path: "{{ itaam_release_path }}"
+    state: directory
+    owner: "{{ itaam_app_user }}"
+    group: "{{ itaam_app_group }}"
+    mode: "0755"
+
+- name: Place application tree
+  ansible.builtin.include_tasks: "{{ itaam_deploy_method }}.yml"
+
+- name: Write application environment
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ itaam_release_path }}/backend/.env"
+    owner: "{{ itaam_app_user }}"
+    group: "{{ itaam_app_group }}"
+    mode: "0600"
+  no_log: true
+
+- name: Build the SPA
+  ansible.builtin.include_tasks: frontend.yml
+
+- name: Install PHP dependencies when a lockfile exists
+  ansible.builtin.include_tasks: backend.yml
+
+- name: Activate this release
+  ansible.builtin.file:
+    src: "{{ itaam_release_path }}"
+    dest: "{{ itaam_current_dir }}"
+    state: link
+    force: true
+  notify:
+    - Reload php-fpm
+    - Reload nginx
+
+- name: Install queue and scheduler units
+  ansible.builtin.include_tasks: systemd.yml
+
+- name: Prune old releases
+  ansible.builtin.include_tasks: prune.yml

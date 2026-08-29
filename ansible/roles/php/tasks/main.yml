@@ -1,0 +1,56 @@
+---
+- name: Install Sury archive keyring
+  ansible.builtin.apt:
+    deb: https://packages.sury.org/debsuryorg-archive-keyring.deb
+    state: present
+
+- name: Add Sury PHP repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/php.list
+    mode: "0644"
+    content: >-
+      deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg]
+      https://packages.sury.org/php/ {{ itaam_ubuntu_codename }} main
+
+- name: Install PHP {{ itaam_php_version }} and extensions
+  ansible.builtin.apt:
+    name: "{{ itaam_php_packages }}"
+    state: present
+    update_cache: true
+
+- name: Point the unversioned php binary at {{ itaam_php_version }}
+  community.general.alternatives:
+    name: php
+    path: "/usr/bin/php{{ itaam_php_version }}"
+
+- name: Install vault hardening php.ini
+  ansible.builtin.copy:
+    src: "{{ itaam_php_security_ini_src }}"
+    dest: "/etc/php/{{ itaam_php_version }}/fpm/conf.d/99-itaam-security.ini"
+    mode: "0644"
+  notify: Reload php-fpm
+
+- name: Install production OPcache settings
+  ansible.builtin.copy:
+    src: "{{ itaam_php_opcache_ini_src }}"
+    dest: "/etc/php/{{ itaam_php_version }}/fpm/conf.d/99-itaam-opcache.ini"
+    mode: "0644"
+  notify: Reload php-fpm
+
+- name: Configure PHP-FPM pool user
+  ansible.builtin.lineinfile:
+    path: "/etc/php/{{ itaam_php_version }}/fpm/pool.d/www.conf"
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+  loop:
+    - { regexp: '^user\s*=', line: "user = {{ itaam_app_user }}" }
+    - { regexp: '^group\s*=', line: "group = {{ itaam_app_group }}" }
+    - { regexp: '^listen\.owner\s*=', line: "listen.owner = {{ itaam_app_user }}" }
+    - { regexp: '^listen\.group\s*=', line: "listen.group = www-data" }
+  notify: Reload php-fpm
+
+- name: Enable PHP-FPM
+  ansible.builtin.service:
+    name: "php{{ itaam_php_version }}-fpm"
+    state: started
+    enabled: true

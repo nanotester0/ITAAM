@@ -1,0 +1,17 @@
+---
+itaam_deploy_method: synchronize
+itaam_git_repo: https://github.com/nanotester0/ITAAM.git
+itaam_git_version: main
+itaam_repo_root: "{{ playbook_dir }}/../.."
+itaam_releases_dir: /opt/itaam/releases
+itaam_current_dir: /opt/itaam/current
+itaam_keep_releases: 5
+itaam_app_user: itaam
+itaam_app_group: itaam
+itaam_php_version: "8.3"
+itaam_queue_enabled: true
+itaam_scheduler_enabled: true
+itaam_log_dir: /var/log/itaam
+itaam_db_password: ""
+itaam_redis_password: ""
+itaam_release_id: "{{ ansible_facts['date_time']['epoch'] }}"

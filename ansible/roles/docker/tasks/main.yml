@@ -1,0 +1,78 @@
+---
+- name: Remove unofficial Docker packages
+  ansible.builtin.apt:
+    name: "{{ itaam_docker_conflicting_packages }}"
+    state: absent
+  failed_when: false
+
+- name: Ensure keyrings directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Install Docker APT signing key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Add Docker APT repository (DEB822)
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/docker.sources
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: https://download.docker.com/linux/ubuntu
+      Suites: {{ itaam_ubuntu_codename }}
+      Components: stable
+      Architectures: {{ 'amd64' if ansible_facts['architecture'] in ['x86_64', 'amd64'] else 'arm64' }}
+      Signed-By: /etc/apt/keyrings/docker.asc
+
+- name: Install Docker Engine and Compose v2
+  ansible.builtin.apt:
+    name: "{{ itaam_docker_packages }}"
+    state: present
+    update_cache: true
+
+- name: Enable Docker
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Create Compose project directory
+  ansible.builtin.file:
+    path: "{{ itaam_compose_project_dir }}"
+    state: directory
+    owner: "{{ itaam_app_user }}"
+    group: "{{ itaam_app_group }}"
+    mode: "0750"
+
+- name: Install docker-compose.yml
+  ansible.builtin.copy:
+    src: "{{ itaam_repo_root }}/docker-compose.yml"
+    dest: "{{ itaam_compose_project_dir }}/docker-compose.yml"
+    owner: "{{ itaam_app_user }}"
+    group: "{{ itaam_app_group }}"
+    mode: "0640"
+  when: itaam_compose_start_data_plane | bool
+
+- name: Install docker/ tree required by Compose
+  ansible.builtin.copy:
+    src: "{{ itaam_repo_root }}/docker/"
+    dest: "{{ itaam_compose_project_dir }}/docker/"
+    owner: "{{ itaam_app_user }}"
+    group: "{{ itaam_app_group }}"
+    mode: "0640"
+  when: itaam_compose_start_data_plane | bool
+
+- name: Start PostgreSQL, Redis and Vault via Compose
+  community.docker.docker_compose_v2:
+    project_src: "{{ itaam_compose_project_dir }}"
+    services:
+      - postgres
+      - redis
+      - vault
+    state: present
+  when: itaam_compose_start_data_plane | bool

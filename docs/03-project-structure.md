@@ -15,6 +15,7 @@ ITAAM/
 ├── backend/                         # Laravel 11 modular monolith
 ├── frontend/                        # React 19 + Vite SPA
 ├── docker/                          # Dockerfiles + Nginx/PHP configs
+├── ansible/                         # Ubuntu 26.04 provision, configure, deploy
 ├── deploy/k8s/                      # Kubernetes manifests (production-ready)
 ├── docs/                            # This documentation set
 ├── .github/workflows/ci.yml         # Lint → static analysis → tests → SAST → image
