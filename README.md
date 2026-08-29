@@ -13,6 +13,7 @@ Read in order — each deliverable justifies its decisions against the stated pr
 
 | | Deliverable | Contents |
 |---|---|---|
+| 0 | **[Complete build prompt](docs/00-complete-prompt.md)** | Original specification rewritten with every later requirement (Ubuntu 26.04 install, Docker map, Swagger, operator guide, Ansible) |
 | 1 | **[Architecture Overview](docs/01-architecture.md)** | Architecture validation, module map, communication patterns, request lifecycle, the encryption boundary, key rotation, Secret Zero, threat model |
 | 2 | **[Database Schema & Models](docs/02-data-model.md)** | ERD, encrypted-field layout, RBAC tables, tamper-evident audit log, categorisation, i18n storage, indexing strategy |
 | 3 | **[Project Folder Structure](docs/03-project-structure.md)** | Module anatomy, enforced boundaries, frontend feature structure |
