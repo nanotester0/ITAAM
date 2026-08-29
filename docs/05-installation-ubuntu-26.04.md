@@ -1005,7 +1005,9 @@ sudo rm -f /etc/apt/sources.list.d/php.list \
 | [Data model](./02-data-model.md) | What `migrate` will create |
 | [Project structure](./03-project-structure.md) | Where to put the next file |
 | [Credential retrieval flow](./04-credential-retrieval-flow.md) | The path you just clicked in the UI |
-| [`api/openapi.yaml`](../api/openapi.yaml) | HTTP contract |
+| [User and Administrator Guide](./06-user-and-administrator-guide.md) | How to operate the console and administer the vault |
+| [`api/openapi.yaml`](../api/openapi.yaml) | HTTP contract (Swagger UI at `/docs`) |
 | [`docker-compose.yml`](../docker-compose.yml) | The Docker map |
 
-**Previous:** [Deliverable 4 — Credential Retrieval Flow](./04-credential-retrieval-flow.md)
+**Previous:** [Deliverable 4 — Credential Retrieval Flow](./04-credential-retrieval-flow.md) ·
+**Next:** [User and Administrator Guide](./06-user-and-administrator-guide.md)
