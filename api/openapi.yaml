@@ -5,35 +5,339 @@ info:
   version: 1.0.0
   summary: IT Asset Access Management System
   description: |
-    Single source of truth for the ITAAM API contract. TypeScript types for the SPA are generated
-    from this document (`npm run api:types`), and CI fails if the generated file is out of date —
-    so the contract cannot drift from the client.
+    Single source of truth for the ITAAM HTTP contract. The SPA generates TypeScript types from
+    this document (`npm run api:types`). CI fails if the generated file is dirty.
 
-    **Envelope.** Every response uses one of two shapes:
-      - success: `{ "data": …, "meta": { … } }`
+    Interactive documentation is the in-app **Swagger UI** at `/docs` (Administrators only).
+    The spec itself is served from `/openapi.yaml` (same origin, no CDN).
+
+    **Envelope.** Every JSON response is one of two shapes:
+      - success: `{ "data": …, "meta": { "request_id": uuid } }`
       - failure: `{ "errors": [ { "code", "title", "detail", "source" } ], "meta": { … } }`
 
-    **Transport.** TLS 1.3 is mandatory. Requests over plaintext HTTP are refused at the edge.
+    Clients branch on `errors[].code`, never on `title`.
 
-    **Secrets.** Exactly one operation in this document returns credential plaintext:
-    `revealCredential`. Every other operation returns metadata only.
+    **Transport.** TLS 1.3 is mandatory at the edge. The SPA and API share an origin, so there is
+    no CORS and no absolute host in clients.
+
+    **Auth.** Laravel Sanctum SPA cookie (`itaam_session`, httpOnly, SameSite=Lax, Secure) plus
+    `X-XSRF-TOKEN` on mutating requests. Administrators must complete TOTP before any non-MFA
+    route. Idle timeout 15 minutes, absolute lifetime 8 hours, configurable concurrent sessions.
+
+    **Secrets.** Exactly one operation returns credential plaintext: `revealCredential`.
+    Every other operation is structurally incapable of carrying a secret. Reveal requires the
+    `X-Confirm-Reveal: true` header so a prefetch cannot decrypt. The response is
+    `Cache-Control: no-store`. Every reveal — success or denial — writes an immutable audit
+    entry *before* the body is returned.
+
+    **SSO** is Phase 2. `SsoProvider` exists as an interface only; there is no SAML/OIDC path here.
+
+  contact:
+    name: ITAAM maintainers
+  license:
+    name: Proprietary
+    identifier: LicenseRef-ITAAM-Proprietary
 
 servers:
   - url: /api/v1
-    description: Same-origin. The SPA is served by the same ingress, so no CORS and no absolute host.
+    description: Same-origin. The SPA is served by the same ingress.
 
 security:
   - sanctumSession: []
 
 tags:
-  - name: Vault
-    description: Credential storage and retrieval
+  - name: Auth
+    description: Username/password, TOTP MFA, session lifecycle. SSO is not implemented.
+  - name: Identity
+    description: Users, roles, groups. Permissions are data; policies never check role names.
   - name: Asset
-    description: IT asset inventory
+    description: IT asset inventory, assignments, categorisation.
+  - name: Vault
+    description: Envelope-encrypted credentials. Metadata lists never include plaintext.
   - name: Audit
-    description: Immutable audit trail
+    description: Append-only, HMAC-chained log. Export does not include secret values.
+  - name: I18n
+    description: Locales and administrator-editable translations. UI chrome lives in files.
+  - name: System
+    description: Runtime settings and fail-closed health.
 
 paths:
+  /auth/login:
+    post:
+      operationId: login
+      tags: [Auth]
+      summary: Authenticate with username and password
+      description: |
+        Public. Rate-limited per IP (default 5/minute). Five failures lock the account with
+        exponential backoff. Administrators are issued a *partial* session and must call
+        `verifyMfa` before any other route.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+            example:
+              username: a.rahimi
+              password: 'not-a-real-password'
+      responses:
+        '200':
+          description: Full session (MFA not required, or already satisfied).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionEnvelope' }
+        '202':
+          description: Password accepted. TOTP challenge required.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MfaChallengeEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '423':
+          description: Account locked. Unlock is an administrator action.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /auth/mfa/verify:
+    post:
+      operationId: verifyMfa
+      tags: [Auth]
+      summary: Complete TOTP challenge
+      description: Consumes a partial session. On success the session is promoted to full.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MfaVerifyRequest' }
+      responses:
+        '200':
+          description: MFA accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [Auth]
+      summary: Invalidate the current session
+      responses:
+        '204': { description: Session destroyed. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /auth/session:
+    get:
+      operationId: getSession
+      tags: [Auth]
+      summary: Current actor and permission set
+      description: |
+        The SPA re-derives identity from this endpoint on load. Identity is never written to
+        `localStorage`.
+      responses:
+        '200':
+          description: Authenticated session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [Identity]
+      summary: List users
+      description: Requires `identity.user.manage`.
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 200 }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/UserStatus' }
+      responses:
+        '200':
+          description: Users
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/ListMetaEnvelope' }
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: createUser
+      tags: [Identity]
+      summary: Invite a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateUserRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /users/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      operationId: getUser
+      tags: [Identity]
+      summary: Get one user
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateUser
+      tags: [Identity]
+      summary: Update profile, locale, or roles
+      description: A role change invalidates every session for that user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateUserRequest' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /users/{userId}/lock:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      operationId: lockUser
+      tags: [Identity]
+      summary: Lock an account (administrator unlock path)
+      responses:
+        '204': { description: Locked. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /users/{userId}/unlock:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      operationId: unlockUser
+      tags: [Identity]
+      summary: Clear a lockout
+      responses:
+        '204': { description: Unlocked. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /roles:
+    get:
+      operationId: listRoles
+      tags: [Identity]
+      summary: List roles and their permissions
+      description: System roles cannot be deleted.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Role' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /groups:
+    get:
+      operationId: listGroups
+      tags: [Identity]
+      summary: List groups
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Group' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: createGroup
+      tags: [Identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GroupWrite' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GroupEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /groups/{groupId}:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    patch:
+      operationId: updateGroup
+      tags: [Identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GroupWrite' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GroupEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deleteGroup
+      tags: [Identity]
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /assets:
     get:
       operationId: listAssets
@@ -63,6 +367,110 @@ paths:
                   meta: { $ref: '#/components/schemas/Meta' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      operationId: createAsset
+      tags: [Asset]
+      summary: Register an asset
+      description: Requires `asset.create`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssetWrite' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /assets/{assetId}:
+    parameters:
+      - $ref: '#/components/parameters/AssetId'
+    get:
+      operationId: getAsset
+      tags: [Asset]
+      summary: Asset metadata
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateAsset
+      tags: [Asset]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssetWrite' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deleteAsset
+      tags: [Asset]
+      summary: Soft-delete an asset
+      description: Credentials on a deleted asset are hard-deleted (no `deleted_at` on vault rows).
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /assets/{assetId}/assignments:
+    parameters:
+      - $ref: '#/components/parameters/AssetId'
+    get:
+      operationId: listAssetAssignments
+      tags: [Asset]
+      summary: Who may reveal this asset's credentials
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AssetAssignment' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      operationId: grantAssetAssignment
+      tags: [Asset]
+      summary: Grant a user or group access
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssetAssignmentWrite' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/AssetAssignment' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
 
   /assets/{assetId}/credentials:
     parameters:
@@ -70,10 +478,10 @@ paths:
     get:
       operationId: listAssetCredentials
       tags: [Vault]
-      summary: List the credentials attached to an asset
+      summary: List credentials attached to an asset
       description: |
-        Returns labels, types and rotation dates. **Never returns secret material** — the response
-        schema has no field capable of carrying it.
+        Returns labels, types and rotation dates. **Never returns secret material** — the
+        response schema has no field capable of carrying it.
       responses:
         '200':
           description: Credential metadata
@@ -87,6 +495,62 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/CredentialSummary' }
                   meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      operationId: createCredential
+      tags: [Vault]
+      summary: Store a new credential
+      description: |
+        The request body carries plaintext **once**, over TLS. The API encrypts with a unique
+        DEK, wraps the DEK with the current KEK, and persists ciphertext only. The plaintext is
+        zeroized before the response is written. A new DEK is used on every write.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CredentialWrite' }
+      responses:
+        '201':
+          description: Stored. The response is metadata only.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CredentialSummaryEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /assets/{assetId}/credentials/{credentialId}:
+    parameters:
+      - $ref: '#/components/parameters/AssetId'
+      - $ref: '#/components/parameters/CredentialId'
+    patch:
+      operationId: updateCredential
+      tags: [Vault]
+      summary: Rotate or relabel a credential
+      description: Any change to the secret allocates a new DEK. Ciphertext from the previous version is not reused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CredentialWrite' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CredentialSummaryEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deleteCredential
+      tags: [Vault]
+      summary: Hard-delete a credential
+      description: No soft delete. A deleted secret must not be recoverable from a `deleted_at` filter bug.
+      responses:
+        '204': { description: Deleted. }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -162,6 +626,199 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
 
+  /audit-logs:
+    get:
+      operationId: listAuditLogs
+      tags: [Audit]
+      summary: Query the tamper-evident audit log
+      description: |
+        Requires `audit.log.view`. Context never contains secret values — only field *names*.
+        HMAC chain verification is a separate maintenance command, not this list.
+      parameters:
+        - name: action
+          in: query
+          schema: { $ref: '#/components/schemas/AuditAction' }
+        - name: outcome
+          in: query
+          schema: { $ref: '#/components/schemas/AuditOutcome' }
+        - name: actor_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditLogEntry' }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /audit-logs/export:
+    get:
+      operationId: exportAuditLogs
+      tags: [Audit]
+      summary: Export audit entries
+      description: Requires `audit.log.export`. Writes `EXPORT_PERFORMED` to the log. CSV, no secrets.
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: CSV download
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /i18n/locales:
+    get:
+      operationId: listLocales
+      tags: [I18n]
+      summary: Enabled locales and text direction
+      description: |
+        The SPA sets `<html dir>` from this payload. Nothing in the codebase tests
+        `locale === 'ar'` — direction is data.
+      security: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Locale' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+
+  /i18n/translations:
+    get:
+      operationId: listTranslations
+      tags: [I18n]
+      summary: Administrator-editable translations
+      parameters:
+        - name: locale
+          in: query
+          required: true
+          schema: { type: string, examples: [en, ar, fa] }
+        - name: namespace
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Translation' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /system/settings:
+    get:
+      operationId: listSettings
+      tags: [System]
+      summary: Runtime settings
+      description: Requires `system.settings.manage`.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Setting' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /system/settings/{key}:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/SettingKey' }
+    patch:
+      operationId: updateSetting
+      tags: [System]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value:
+                  description: Typed according to the key (int, string, or bool).
+                  oneOf:
+                    - { type: integer }
+                    - { type: string }
+                    - { type: boolean }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/Setting' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /system/health:
+    get:
+      operationId: getHealth
+      tags: [System]
+      summary: Fail-closed readiness
+      description: |
+        Returns 503 unless PostgreSQL, Redis **and** the KMS are reachable. A pod that cannot
+        unwrap DEKs must not receive traffic. Public on purpose so the load balancer can probe it.
+      security: []
+      responses:
+        '200':
+          description: All dependencies healthy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthEnvelope' }
+        '503':
+          description: At least one dependency failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthEnvelope' }
+
 components:
   securitySchemes:
     sanctumSession:
@@ -169,6 +826,11 @@ components:
       in: cookie
       name: itaam_session
       description: Laravel Sanctum SPA session cookie, httpOnly, SameSite=Lax, Secure.
+    xsrfToken:
+      type: apiKey
+      in: header
+      name: X-XSRF-TOKEN
+      description: Required on mutating requests. Mirrors the non-httpOnly `XSRF-TOKEN` cookie.
 
   parameters:
     AssetId:
@@ -181,6 +843,24 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    GroupId:
+      name: groupId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PerPage:
+      name: per_page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
 
   schemas:
     Meta:
@@ -190,6 +870,21 @@ components:
           type: string
           format: uuid
           description: Correlates the response with the audit entry and the application log.
+
+    PageMeta:
+      allOf:
+        - { $ref: '#/components/schemas/Meta' }
+        - type: object
+          properties:
+            page: { type: integer, minimum: 1 }
+            per_page: { type: integer, minimum: 1 }
+            total: { type: integer, minimum: 0 }
+
+    ListMetaEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        meta: { $ref: '#/components/schemas/Meta' }
 
     Environment:
       type: string
@@ -202,6 +897,204 @@ components:
     CredentialType:
       type: string
       enum: [password, api_key, ssh_private_key, certificate]
+
+    UserStatus:
+      type: string
+      enum: [active, invited, disabled, locked]
+
+    RoleSlug:
+      type: string
+      enum: [administrator, password_user, auditor]
+
+    Direction:
+      type: string
+      enum: [ltr, rtl]
+
+    AuditOutcome:
+      type: string
+      enum: [success, failure]
+
+    AuditAction:
+      type: string
+      enum:
+        - CREDENTIAL_VIEWED
+        - CREDENTIAL_CREATED
+        - CREDENTIAL_UPDATED
+        - CREDENTIAL_DELETED
+        - LOGIN_SUCCESS
+        - LOGIN_FAILURE
+        - MFA_ENABLED
+        - MFA_VERIFIED
+        - ROLE_CHANGED
+        - USER_CREATED
+        - USER_LOCKED
+        - USER_UNLOCKED
+        - EXPORT_PERFORMED
+        - SETTING_CHANGED
+
+    SettingKey:
+      type: string
+      enum:
+        - auth.session.idle_timeout_minutes
+        - auth.session.absolute_lifetime_hours
+        - auth.session.concurrent_limit
+        - auth.lockout.failed_attempts
+        - auth.lockout.base_backoff_seconds
+        - vault.reveal.auto_hide_seconds
+        - vault.reveal.rate_limit_per_minute
+        - audit.retention_days
+        - i18n.default_locale
+
+    PermissionSlug:
+      type: string
+      enum:
+        - identity.user.manage
+        - identity.role.manage
+        - asset.create
+        - asset.update
+        - asset.delete
+        - asset.metadata.view
+        - vault.credential.reveal
+        - vault.credential.reveal_any
+        - vault.credential.copy
+        - audit.log.view
+        - audit.log.export
+        - system.settings.manage
+        - i18n.locale.manage
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 1, maxLength: 191 }
+        password:
+          type: string
+          minLength: 1
+          format: password
+          description: Never logged. Compared with Argon2id.
+
+    MfaVerifyRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+          description: Six-digit TOTP.
+
+    MfaChallenge:
+      type: object
+      required: [mfa_required, challenge_id]
+      properties:
+        mfa_required: { type: boolean, enum: [true] }
+        challenge_id: { type: string, format: uuid }
+
+    MfaChallengeEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/MfaChallenge' }
+        meta: { $ref: '#/components/schemas/Meta' }
+
+    Session:
+      type: object
+      required: [user, permissions, mfa_verified]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        permissions:
+          type: array
+          items: { $ref: '#/components/schemas/PermissionSlug' }
+        mfa_verified: { type: boolean }
+        idle_timeout_seconds: { type: integer, minimum: 60 }
+        absolute_lifetime_seconds: { type: integer, minimum: 60 }
+
+    SessionEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/Session' }
+        meta: { $ref: '#/components/schemas/Meta' }
+
+    User:
+      type: object
+      required: [id, username, display_name, status, roles, preferred_locale]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        display_name: { type: string }
+        email: { type: string, format: email }
+        status: { $ref: '#/components/schemas/UserStatus' }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/RoleSlug' }
+        preferred_locale: { type: string, examples: [en, ar, fa] }
+        is_mfa_enforced: { type: boolean }
+
+    UserEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/User' }
+        meta: { $ref: '#/components/schemas/Meta' }
+
+    CreateUserRequest:
+      type: object
+      required: [username, email, display_name, roles]
+      properties:
+        username: { type: string, minLength: 2, maxLength: 191 }
+        email: { type: string, format: email }
+        display_name: { type: string, maxLength: 191 }
+        roles:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/RoleSlug' }
+        preferred_locale: { type: string, default: en }
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        display_name: { type: string }
+        preferred_locale: { type: string }
+        status: { $ref: '#/components/schemas/UserStatus' }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/RoleSlug' }
+
+    Role:
+      type: object
+      required: [slug, is_system, permissions]
+      properties:
+        slug: { $ref: '#/components/schemas/RoleSlug' }
+        is_system:
+          type: boolean
+          description: System roles cannot be deleted.
+        permissions:
+          type: array
+          items: { $ref: '#/components/schemas/PermissionSlug' }
+
+    Group:
+      type: object
+      required: [id, name, member_count]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        member_count: { type: integer, minimum: 0 }
+
+    GroupWrite:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 191 }
+        member_ids:
+          type: array
+          items: { type: string, format: uuid }
+
+    GroupEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/Group' }
+        meta: { $ref: '#/components/schemas/Meta' }
 
     Asset:
       type: object
@@ -220,6 +1113,50 @@ components:
           type: boolean
           description: Whether the caller holds a reveal assignment. Drives UI affordances only.
 
+    AssetWrite:
+      type: object
+      required: [name, asset_type, environment]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 191 }
+        asset_type: { $ref: '#/components/schemas/AssetType' }
+        environment: { $ref: '#/components/schemas/Environment' }
+        host_address: { type: [string, 'null'] }
+        tags:
+          type: array
+          items: { type: string }
+
+    AssetEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/Asset' }
+        meta: { $ref: '#/components/schemas/Meta' }
+
+    AssetAssignment:
+      type: object
+      required: [id, asset_id, access_level]
+      properties:
+        id: { type: string, format: uuid }
+        asset_id: { type: string, format: uuid }
+        user_id: { type: [string, 'null'], format: uuid }
+        group_id: { type: [string, 'null'], format: uuid }
+        access_level:
+          type: string
+          enum: [read_metadata, reveal_credential]
+        expires_at: { type: [string, 'null'], format: date-time }
+
+    AssetAssignmentWrite:
+      type: object
+      required: [access_level]
+      description: Exactly one of `user_id` or `group_id` must be present.
+      properties:
+        user_id: { type: string, format: uuid }
+        group_id: { type: string, format: uuid }
+        access_level:
+          type: string
+          enum: [read_metadata, reveal_credential]
+        expires_at: { type: [string, 'null'], format: date-time }
+
     CredentialSummary:
       type: object
       description: Non-secret projection. Has no field able to carry plaintext.
@@ -236,9 +1173,32 @@ components:
         rotated_at: { type: [string, 'null'], format: date-time }
         expires_at: { type: [string, 'null'], format: date-time }
 
+    CredentialSummaryEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/CredentialSummary' }
+        meta: { $ref: '#/components/schemas/Meta' }
+
+    CredentialWrite:
+      type: object
+      required: [label, credential_type, secret]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 191 }
+        credential_type: { $ref: '#/components/schemas/CredentialType' }
+        username_hint: { type: [string, 'null'] }
+        secret:
+          type: string
+          minLength: 1
+          format: password
+          description: |
+            Plaintext in transit only. Never persisted, never returned on this operation,
+            never written to logs.
+        expires_at: { type: [string, 'null'], format: date-time }
+
     RevealedCredential:
       allOf:
-        - $ref: '#/components/schemas/CredentialSummary'
+        - { $ref: '#/components/schemas/CredentialSummary' }
         - type: object
           required: [asset_name, secret, revealed_at, auto_hide_seconds]
           properties:
@@ -257,6 +1217,80 @@ components:
                 Server-driven auto-hide window (default 30). It is an administrator-configurable
                 security setting, so the client must not decide it.
 
+    AuditLogEntry:
+      type: object
+      required: [id, occurred_at, action, outcome, actor_username]
+      properties:
+        id: { type: integer, format: int64 }
+        occurred_at: { type: string, format: date-time }
+        action: { $ref: '#/components/schemas/AuditAction' }
+        outcome: { $ref: '#/components/schemas/AuditOutcome' }
+        actor_id: { type: [string, 'null'], format: uuid }
+        actor_username: { type: string }
+        actor_ip: { type: [string, 'null'] }
+        target_type: { type: [string, 'null'] }
+        target_id: { type: [string, 'null'], format: uuid }
+        context:
+          type: object
+          additionalProperties: true
+          description: Field names and non-secret identifiers only.
+
+    Locale:
+      type: object
+      required: [code, native_name, direction, is_enabled, is_default]
+      properties:
+        code: { type: string, examples: [en, ar, fa] }
+        native_name: { type: string }
+        direction: { $ref: '#/components/schemas/Direction' }
+        is_enabled: { type: boolean }
+        is_default: { type: boolean }
+
+    Translation:
+      type: object
+      required: [id, locale_code, namespace, translation_key, value]
+      properties:
+        id: { type: string, format: uuid }
+        locale_code: { type: string }
+        namespace: { type: string }
+        translation_key: { type: string }
+        value: { type: string }
+
+    Setting:
+      type: object
+      required: [key, value]
+      properties:
+        key: { $ref: '#/components/schemas/SettingKey' }
+        value:
+          oneOf:
+            - { type: integer }
+            - { type: string }
+            - { type: boolean }
+
+    HealthCheckName:
+      type: string
+      enum: [database, redis, kms]
+
+    HealthStatus:
+      type: string
+      enum: [ok, failed]
+
+    Health:
+      type: object
+      required: [status, checks]
+      properties:
+        status: { $ref: '#/components/schemas/HealthStatus' }
+        checks:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/HealthStatus'
+
+    HealthEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/Health' }
+        meta: { $ref: '#/components/schemas/Meta' }
+
     ErrorEnvelope:
       type: object
       required: [errors, meta]
@@ -271,7 +1305,12 @@ components:
               code:
                 type: string
                 description: Stable machine-readable code. Clients branch on this, never on `title`.
-                examples: [vault.reveal_forbidden, vault.credential_not_found, validation.failed]
+                examples:
+                  - vault.reveal_forbidden
+                  - vault.credential_not_found
+                  - validation.failed
+                  - auth.invalid_credentials
+                  - system.not_implemented
               title: { type: string }
               detail: { type: string }
               source:
@@ -301,6 +1340,11 @@ components:
       headers:
         Retry-After:
           schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    ValidationFailed:
+      description: Request body failed validation.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorEnvelope' }

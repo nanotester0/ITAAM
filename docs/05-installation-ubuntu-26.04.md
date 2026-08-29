@@ -231,6 +231,9 @@ In the browser:
    logical properties); the password stays LTR.
 4. Switch role to **Auditor** — Show/Copy disappear; metadata remains.
 5. Switch role to **Password User**, open **edge-fw-01** — reveal returns 403.
+6. Switch back to **Administrator** and open **API docs** in the header (`/docs`). Swagger UI
+   loads [`api/openapi.yaml`](../api/openapi.yaml) from `/openapi.yaml`. Try *listAssets* or
+   *getHealth*. *revealCredential* still requires the `X-Confirm-Reveal: true` header.
 
 ### 4.5 Quality gates (optional, recommended)
 
@@ -849,7 +852,7 @@ uname -r
 ```bash
 cd "$ITAAM_HOME/frontend"
 node -v                    # v22.x
-npm run test               # 10 tests
+npm run test               # 14 tests
 curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5173/
 ```
 

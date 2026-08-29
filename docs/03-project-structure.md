@@ -182,7 +182,8 @@ frontend/
 ├── eslint.config.js                 # flat config, no-restricted-imports for boundaries
 │
 ├── mocks/
-│   └── api-mock-plugin.ts           # dev-only Vite middleware; no MSW in the bundle
+│   ├── api-mock-plugin.ts           # dev-only Vite middleware; no MSW in the bundle
+│   └── openapi-spec-plugin.ts       # serves /openapi.yaml from api/openapi.yaml
 │
 └── src/
     ├── main.tsx
@@ -199,6 +200,7 @@ frontend/
     │
     ├── features/                    # ◀── mirrors the backend modules 1:1
     │   ├── auth/
+    │   ├── docs/                    # in-app Swagger UI (Administrators, /docs)
     │   ├── vault/                   # credential reveal — Deliverable 4
     │   │   ├── api/
     │   │   │   ├── credentials.api.ts      # typed client functions
@@ -233,7 +235,7 @@ frontend/
     │   ├── lib/                     # cn(), formatters (locale-aware), constants
     │   └── i18n/
     │       ├── index.ts             # i18next init, namespace-per-module
-    │       └── locales/{en,ar,fa}/{common,vault,asset,audit,auth}.json
+    │       └── locales/{en,ar,fa}/{common,vault,asset,docs}.json
     │
     └── styles/index.css             # @import "tailwindcss" + semantic design tokens
 ```

@@ -1,0 +1,8 @@
+{
+  "title": "توثيق واجهة البرمجة",
+  "subtitle": "OpenAPI 3.1 · Swagger UI · يُقدَّم من هذا الأصل، دون شبكة توصيل محتوى",
+  "specLink": "openapi.yaml",
+  "revealWarning": "تجربة revealCredential تفك تشفير سرّاً وتكتب إدخالاً تدقيقياً لا يُعدَّل. يجب ضبط الترويسة X-Confirm-Reveal على true — غيابها يعيد 400 وليس قيمة السر.",
+  "forbidden": "توثيق واجهة البرمجة متاح للمسؤولين فقط.",
+  "loading": "جارٍ تحميل Swagger UI"
+}

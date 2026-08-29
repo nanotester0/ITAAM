@@ -20,7 +20,9 @@ Read in order — each deliverable justifies its decisions against the stated pr
 | 5 | **[Installation — Ubuntu 26.04 LTS](docs/05-installation-ubuntu-26.04.md)** | Step-by-step host install, Docker Engine + Compose, native PHP 8.3 / PostgreSQL 16 / Redis |
 
 The API contract lives in **[`api/openapi.yaml`](api/openapi.yaml)** (OpenAPI 3.1) and is the single
-source of truth from which the SPA's TypeScript types are generated.
+source of truth from which the SPA's TypeScript types are generated. Interactive **Swagger UI** is
+embedded in the console at **`/docs`** (Administrators only), loading that same file from
+`/openapi.yaml` — same origin, no CDN, no `validator.swagger.io`.
 
 ---
 
@@ -47,9 +49,12 @@ Things worth trying:
   viewer return a 403 and the UI shows an authorization error rather than a secret.
 - **Toggle light/dark** — semantic colour tokens only; contrast ratios are documented in
   `src/styles/index.css`.
+- **API docs (Administrator)** — header → *API docs*, or `http://localhost:5173/docs`. Try it out
+  talks to the mock at `/api/v1`. Reveal still requires `X-Confirm-Reveal: true`. Switch to
+  Auditor and the nav item disappears.
 
 ```bash
-npm run test         # 10 behaviour-level tests, all passing
+npm run test         # 14 behaviour-level tests, all passing
 npm run typecheck    # TypeScript strict, zero errors
 npm run lint         # ESLint strict-type-checked, zero errors
 npm run build        # production bundle
@@ -85,7 +90,7 @@ docker compose up --build                   # full stack, once API/SPA images bu
 | Frontend | React 19, TypeScript strict, Vite, Tailwind CSS 4, Radix UI |
 | Server state | TanStack Query · Client state: Zustand (identity + UI preferences only) |
 | i18n | react-i18next, namespace per module — English (LTR), Arabic (RTL), Persian (RTL) |
-| Contract | OpenAPI 3.1 → generated TypeScript types |
+| Contract | OpenAPI 3.1 → generated TypeScript types · in-app Swagger UI |
 | Delivery | Multi-stage Docker, Kubernetes-ready, GitHub Actions |
 
 > **CI:** the pipeline lives at [`ci/github-actions.yml`](ci/github-actions.yml). Copy it to
@@ -115,7 +120,7 @@ Full threat model: [docs/01-architecture.md §7](docs/01-architecture.md#7-threa
 ## Repository layout
 
 ```
-api/openapi.yaml            OpenAPI 3.1 contract (source of truth)
+api/openapi.yaml            OpenAPI 3.1 contract (source of truth; Swagger UI at /docs)
 backend/                    Laravel modular monolith
   app/                      Framework wiring only — no domain logic
   Modules/                  Auth · Identity · Vault · Asset · Audit · I18n · System

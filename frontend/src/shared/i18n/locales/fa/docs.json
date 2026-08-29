@@ -1,0 +1,8 @@
+{
+  "title": "مستندات API",
+  "subtitle": "OpenAPI 3.1 · Swagger UI · از همین خاستگاه سرو می‌شود، بدون CDN",
+  "specLink": "openapi.yaml",
+  "revealWarning": "Try it out روی revealCredential یک راز را رمزگشایی می‌کند و یک رکورد حسابرسی تغییرناپذیر می‌نویسد. هدر X-Confirm-Reveal باید true باشد — نبودن آن خطای ۴۰۰ است، نه افشای راز.",
+  "forbidden": "مستندات API فقط برای مدیران سامانه در دسترس است.",
+  "loading": "در حال بارگذاری Swagger UI"
+}

@@ -1,7 +1,6 @@
 import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppHeader } from '@/app/components/AppHeader';
 import { AssetSearchList } from '@/features/assets/components/AssetSearchList';
 import type { AssetSummary } from '@/features/assets/types';
 import { CredentialRevealCard } from '@/features/vault/components/CredentialRevealCard';
@@ -20,9 +19,7 @@ export function VaultWorkspace() {
   const [selectedAsset, setSelectedAsset] = useState<AssetSummary | null>(null);
 
   return (
-    <div className="flex h-dvh flex-col bg-[var(--color-canvas)]">
-      <AppHeader />
-
+    <div className="flex h-full flex-col bg-[var(--color-canvas)]">
       <main className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(260px,340px)_1fr]">
         <section
           aria-label={t('asset:search.label')}

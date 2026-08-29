@@ -3,12 +3,15 @@ import { initReactI18next } from 'react-i18next';
 
 import arAsset from './locales/ar/asset.json';
 import arCommon from './locales/ar/common.json';
+import arDocs from './locales/ar/docs.json';
 import arVault from './locales/ar/vault.json';
 import enAsset from './locales/en/asset.json';
 import enCommon from './locales/en/common.json';
+import enDocs from './locales/en/docs.json';
 import enVault from './locales/en/vault.json';
 import faAsset from './locales/fa/asset.json';
 import faCommon from './locales/fa/common.json';
+import faDocs from './locales/fa/docs.json';
 import faVault from './locales/fa/vault.json';
 
 /**
@@ -30,9 +33,9 @@ export const DEFAULT_LOCALE: LocaleCode = 'en';
 
 /** Namespace per module, matching the backend module names. */
 const resources = {
-  en: { common: enCommon, vault: enVault, asset: enAsset },
-  ar: { common: arCommon, vault: arVault, asset: arAsset },
-  fa: { common: faCommon, vault: faVault, asset: faAsset },
+  en: { common: enCommon, vault: enVault, asset: enAsset, docs: enDocs },
+  ar: { common: arCommon, vault: arVault, asset: arAsset, docs: arDocs },
+  fa: { common: faCommon, vault: faVault, asset: faAsset, docs: faDocs },
 } as const;
 
 export function initialiseI18n(): I18nInstance {

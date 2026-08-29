@@ -3,6 +3,11 @@
     "name": "ITAAM",
     "tagline": "IT Asset Access Management"
   },
+  "nav": {
+    "label": "Primary",
+    "vault": "Vault",
+    "docs": "API docs"
+  },
   "action": {
     "copy": "Copy",
     "copied": "Copied",

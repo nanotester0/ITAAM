@@ -1,12 +1,16 @@
 import { Languages, Moon, ShieldCheck, Sun, UserCog } from 'lucide-react';
+import { NavLink } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/app/providers/ThemeProvider';
+import { APP_PATHS } from '@/features/docs/constants';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { SUPPORTED_LOCALES } from '@/shared/i18n';
 import { useSessionStore } from '@/shared/auth/session.store';
 import { PERMISSION_SETS_BY_ROLE } from '@/demo/demoSession';
-import { ROLES, type Role } from '@/shared/rbac/permissions';
+import { Can } from '@/shared/rbac/Can';
+import { PERMISSIONS, ROLES, type Role } from '@/shared/rbac/permissions';
+import { cn } from '@/shared/lib/cn';
 
 /**
  * Application chrome: identity, locale, theme.
@@ -36,6 +40,14 @@ export function AppHeader() {
           <p className="text-sm font-semibold text-[var(--color-text)]">{t('app.name')}</p>
           <p className="text-[11px] text-[var(--color-text-subtle)]">{t('app.tagline')}</p>
         </div>
+        <nav aria-label={t('nav.label')} className="ms-4 flex items-center gap-1">
+          <HeaderNavLink to={APP_PATHS.vault} end>
+            {t('nav.vault')}
+          </HeaderNavLink>
+          <Can permission={PERMISSIONS.manageSystemSettings}>
+            <HeaderNavLink to={APP_PATHS.docs}>{t('nav.docs')}</HeaderNavLink>
+          </Can>
+        </nav>
       </div>
 
       <div className="flex items-center gap-2">
@@ -84,5 +96,32 @@ export function AppHeader() {
         <Badge tone="accent">{t(`role.${user?.role ?? ROLES.administrator}`)}</Badge>
       </div>
     </header>
+  );
+}
+
+function HeaderNavLink({
+  to,
+  end = false,
+  children,
+}: {
+  readonly to: string;
+  readonly end?: boolean;
+  readonly children: string;
+}) {
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      className={({ isActive }) =>
+        cn(
+          'rounded-[var(--radius-control)] px-2.5 py-1 text-xs font-medium',
+          isActive
+            ? 'bg-[var(--color-surface-sunken)] text-[var(--color-text)]'
+            : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]',
+        )
+      }
+    >
+      {children}
+    </NavLink>
   );
 }

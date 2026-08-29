@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderResult } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
+import { MemoryRouter } from 'react-router';
+import { ThemeProvider } from '@/app/providers/ThemeProvider';
 import i18n from '@/shared/i18n';
 import { useSessionStore } from '@/shared/auth/session.store';
 import { PERMISSION_SETS_BY_ROLE, DEMO_USER } from '@/demo/demoSession';
@@ -20,9 +22,13 @@ export function renderWithProviders(ui: ReactElement, role: Role): RenderResult 
 
   function Wrapper({ children }: { readonly children: ReactNode }) {
     return (
-      <I18nextProvider i18n={i18n}>
-        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-      </I18nextProvider>
+      <MemoryRouter>
+        <I18nextProvider i18n={i18n}>
+          <ThemeProvider>
+            <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+          </ThemeProvider>
+        </I18nextProvider>
+      </MemoryRouter>
     );
   }
 
