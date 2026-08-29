@@ -1,0 +1,58 @@
+{
+    "name": "itaam/backend",
+    "description": "ITAAM — IT Asset Access Management System (modular monolith API)",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.3",
+        "ext-openssl": "*",
+        "ext-sodium": "*",
+        "ext-pdo_pgsql": "*",
+        "aws/aws-sdk-php": "^3.300",
+        "laravel/framework": "^11.0",
+        "laravel/sanctum": "^4.0",
+        "predis/predis": "^2.2",
+        "pragmarx/google2fa": "^8.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.51",
+        "larastan/larastan": "^2.9",
+        "mockery/mockery": "^1.6",
+        "phpstan/phpstan": "^1.10",
+        "phpunit/phpunit": "^11.0",
+        "qossmic/deptrac": "^2.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/",
+            "Modules\\": "Modules/",
+            "Database\\Factories\\": "database/factories/",
+            "Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "lint": "php-cs-fixer fix --dry-run --diff",
+        "lint:fix": "php-cs-fixer fix",
+        "analyse": "phpstan analyse --memory-limit=1G",
+        "architecture": "deptrac analyse --fail-on-uncovered --report-uncovered",
+        "test": "phpunit",
+        "test:vault": "phpunit --testsuite=vault --coverage-text --coverage-filter=Modules/Vault",
+        "check": [
+            "@lint",
+            "@analyse",
+            "@architecture",
+            "@test"
+        ]
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

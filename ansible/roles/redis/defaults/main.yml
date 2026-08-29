@@ -1,0 +1,5 @@
+---
+itaam_redis_bind: "127.0.0.1"
+itaam_redis_port: 6379
+itaam_redis_maxmemory: 256mb
+itaam_redis_password: ""

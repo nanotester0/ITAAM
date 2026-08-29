@@ -1,0 +1,74 @@
+---
+- name: Refresh APT index
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Apply unattended security upgrades only when requested
+  ansible.builtin.apt:
+    upgrade: dist
+  when: itaam_apt_upgrade | bool
+
+- name: Install baseline packages
+  ansible.builtin.apt:
+    name: "{{ itaam_common_packages }}"
+    state: present
+
+- name: Install unattended-upgrades
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+  when: itaam_unattended_upgrades | bool
+
+- name: Enable unattended-upgrades
+  ansible.builtin.service:
+    name: unattended-upgrades
+    state: started
+    enabled: true
+  when: itaam_unattended_upgrades | bool
+
+- name: Enable chrony
+  ansible.builtin.service:
+    name: chrony
+    state: started
+    enabled: true
+
+- name: Install fail2ban
+  ansible.builtin.apt:
+    name: fail2ban
+    state: present
+  when: itaam_install_fail2ban | bool
+
+- name: Enable fail2ban
+  ansible.builtin.service:
+    name: fail2ban
+    state: started
+    enabled: true
+  when: itaam_install_fail2ban | bool
+
+- name: Create ITAAM group
+  ansible.builtin.group:
+    name: "{{ itaam_app_group }}"
+    system: true
+
+- name: Create ITAAM application user
+  ansible.builtin.user:
+    name: "{{ itaam_app_user }}"
+    group: "{{ itaam_app_group }}"
+    home: "{{ itaam_app_home }}"
+    shell: /usr/sbin/nologin
+    system: true
+    create_home: true
+
+- name: Create application directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ itaam_app_user }}"
+    group: "{{ itaam_app_group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ itaam_app_home }}", mode: "0755" }
+    - { path: "{{ itaam_config_dir }}", mode: "0750" }
+    - { path: "{{ itaam_log_dir }}", mode: "0750" }
+    - { path: "{{ itaam_config_dir }}/tls", mode: "0750" }

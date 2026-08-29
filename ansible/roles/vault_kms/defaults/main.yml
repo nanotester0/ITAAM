@@ -1,0 +1,6 @@
+---
+itaam_vault_install: false
+itaam_vault_addr: "http://127.0.0.1:8200"
+itaam_vault_transit_key: itaam-kek
+itaam_vault_dev_token: ""
+itaam_ubuntu_codename: resolute

@@ -1,0 +1,18 @@
+---
+# Copy to all.vault.yml and encrypt:
+#   cp group_vars/all.vault.yml.example group_vars/all.vault.yml
+#   ansible-vault encrypt group_vars/all.vault.yml
+#
+# Never commit all.vault.yml. Length >= 16 is asserted at configure time.
+#
+# Generate values on the control node:
+#   openssl rand -base64 32
+
+itaam_db_password: "change-me-use-openssl-rand"
+itaam_redis_password: "change-me-use-openssl-rand"
+
+# Laravel APP_KEY — only after `php artisan key:generate`. Leave empty to skip writing it.
+itaam_app_key: ""
+
+# Dev-mode Vault root token. Empty in production (workload identity; no token exists).
+itaam_vault_dev_token: ""

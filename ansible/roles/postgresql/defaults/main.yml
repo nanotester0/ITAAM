@@ -1,0 +1,7 @@
+---
+itaam_postgresql_version: 16
+itaam_ubuntu_codename: resolute
+itaam_db_name: itaam
+itaam_db_user: itaam
+itaam_postgres_listen: "127.0.0.1"
+itaam_db_password: ""

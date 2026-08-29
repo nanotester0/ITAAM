@@ -1,0 +1,23 @@
+{
+  "search": {
+    "label": "Search assets",
+    "placeholder": "Search by name, hostname or tag…",
+    "resultCount": "{{count}} asset",
+    "resultCount_other": "{{count}} assets",
+    "empty": "No assets match your search."
+  },
+  "type": {
+    "network_device": "Network device",
+    "server": "Server",
+    "cloud_account": "Cloud account",
+    "application": "Application"
+  },
+  "environment": {
+    "production": "Production",
+    "staging": "Staging",
+    "development": "Development"
+  },
+  "detail": {
+    "selectPrompt": "Select an asset to view its credentials."
+  }
+}

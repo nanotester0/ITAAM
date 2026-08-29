@@ -1,0 +1,21 @@
+includes:
+    - ./vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 8
+
+    paths:
+        - app
+        - Modules
+
+    # Level 8 is the specified floor. These additions close the gaps level 8 leaves open in a
+    # security-sensitive codebase, where an unchecked type is a potential authorization bypass.
+    checkMissingIterableValueType: true
+    checkGenericClassInNonGenericObjectType: true
+    treatPhpDocTypesAsCertain: false
+    reportUnmatchedIgnoredErrors: true
+
+    ignoreErrors:
+        # Eloquent magic properties are documented via @property docblocks on each model.
+        - identifier: property.notFound
+          path: Modules/*/Database/Factories/*

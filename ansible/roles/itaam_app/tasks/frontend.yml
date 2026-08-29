@@ -1,0 +1,29 @@
+---
+- name: Install frontend dependencies from the lockfile
+  ansible.builtin.command:
+    cmd: npm ci --no-audit --no-fund
+    chdir: "{{ itaam_release_path }}/frontend"
+  become: true
+  become_user: "{{ itaam_app_user }}"
+  environment:
+    HOME: "{{ itaam_app_home }}"
+  changed_when: true
+
+- name: Build the production SPA
+  ansible.builtin.command:
+    cmd: npm run build
+    chdir: "{{ itaam_release_path }}/frontend"
+  become: true
+  become_user: "{{ itaam_app_user }}"
+  environment:
+    HOME: "{{ itaam_app_home }}"
+  changed_when: true
+
+- name: Ship the OpenAPI document with the SPA
+  ansible.builtin.copy:
+    src: "{{ itaam_release_path }}/api/openapi.yaml"
+    dest: "{{ itaam_release_path }}/frontend/dist/openapi.yaml"
+    remote_src: true
+    owner: "{{ itaam_app_user }}"
+    group: "{{ itaam_app_group }}"
+    mode: "0644"

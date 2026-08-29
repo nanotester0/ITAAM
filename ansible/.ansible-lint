@@ -1,0 +1,10 @@
+---
+profile: production
+offline: true
+skip_list:
+  - yaml[line-length]
+  - experimental
+warn_list:
+  - name[casing]
+exclude_paths:
+  - inventories/local/.passwords/

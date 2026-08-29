@@ -1,0 +1,93 @@
+---
+# Non-secret defaults. Passwords live in an ansible-vault file — see
+# group_vars/all.vault.yml.example. Nothing in this file is a credential.
+
+itaam_ubuntu_version: "26.04"
+itaam_ubuntu_codename: resolute
+
+itaam_app_user: itaam
+itaam_app_group: itaam
+itaam_app_home: /opt/itaam
+itaam_config_dir: /etc/itaam
+itaam_log_dir: /var/log/itaam
+itaam_releases_dir: "{{ itaam_app_home }}/releases"
+itaam_current_dir: "{{ itaam_app_home }}/current"
+itaam_keep_releases: 5
+
+# Repository root on the control node (playbooks live in ansible/playbooks/).
+itaam_repo_root: "{{ playbook_dir }}/../.."
+
+itaam_git_repo: https://github.com/nanotester0/ITAAM.git
+itaam_git_version: main
+# git = clone on the target. synchronize = rsync from the control node (current working tree).
+itaam_deploy_method: synchronize
+
+itaam_domain: itaam.example.org
+itaam_tls_enabled: false
+itaam_tls_self_signed: false
+itaam_tls_cert_path: "{{ itaam_config_dir }}/tls/fullchain.pem"
+itaam_tls_key_path: "{{ itaam_config_dir }}/tls/privkey.pem"
+
+itaam_http_port: 80
+itaam_https_port: 443
+
+# native = PHP-FPM + Nginx on the metal. docker = Engine + Compose data plane.
+itaam_runtime: native
+
+itaam_php_version: "8.3"
+itaam_php_packages:
+  - php8.3-cli
+  - php8.3-fpm
+  - php8.3-common
+  - php8.3-pgsql
+  - php8.3-mbstring
+  - php8.3-xml
+  - php8.3-curl
+  - php8.3-zip
+  - php8.3-intl
+  - php8.3-bcmath
+  - php8.3-readline
+  - php8.3-opcache
+  - php8.3-redis
+  - php8.3-uuid
+
+itaam_nodejs_major: 22
+itaam_postgresql_version: 16
+itaam_redis_bind: "127.0.0.1"
+itaam_postgres_listen: "127.0.0.1"
+
+itaam_db_name: itaam
+itaam_db_user: itaam
+# Overridden by ansible-vault. Empty here so the template is defined; configure asserts length.
+itaam_db_password: ""
+itaam_redis_password: ""
+itaam_app_key: ""
+itaam_vault_dev_token: ""
+itaam_db_host: "127.0.0.1"
+itaam_db_port: 5432
+
+itaam_redis_host: "127.0.0.1"
+itaam_redis_port: 6379
+itaam_redis_maxmemory: 256mb
+
+# aws | azure | hashicorp. Production authenticates with workload identity — no static KMS key.
+itaam_kms_driver: hashicorp
+itaam_kms_key_arn: ""
+itaam_kek_version: v1
+itaam_vault_addr: "http://127.0.0.1:8200"
+itaam_vault_transit_key: itaam-kek
+# Install HashiCorp Vault in dev mode on this host. Must stay false in production.
+itaam_vault_install: false
+
+itaam_app_env: production
+itaam_app_debug: false
+itaam_app_url: "https://{{ itaam_domain }}"
+
+itaam_firewall_ssh_port: 22
+itaam_unattended_upgrades: true
+itaam_install_fail2ban: true
+# Destructive; leave false unless you intend a dist-upgrade during the run.
+itaam_apt_upgrade: false
+
+itaam_queue_enabled: true
+itaam_scheduler_enabled: true

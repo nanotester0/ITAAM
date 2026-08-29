@@ -1,0 +1,59 @@
+---
+- name: Skip Vault when not requested
+  ansible.builtin.meta: end_role
+  when: not (itaam_vault_install | bool)
+
+- name: Warn that local Vault is not production KMS
+  ansible.builtin.debug:
+    msg: >-
+      Installing HashiCorp Vault on this host is for staging/lab envelope-encryption
+      only. Production uses workload identity against AWS KMS / Azure Key Vault /
+      a dedicated Vault cluster. Do not set itaam_vault_install on a public VM.
+
+- name: Download HashiCorp APT key
+  ansible.builtin.get_url:
+    url: https://apt.releases.hashicorp.com/gpg
+    dest: /tmp/hashicorp.gpg.asc
+    mode: "0644"
+
+- name: Dearmor HashiCorp APT key
+  ansible.builtin.command:
+    cmd: gpg --batch --yes --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg /tmp/hashicorp.gpg.asc
+    creates: /usr/share/keyrings/hashicorp-archive-keyring.gpg
+
+- name: Add HashiCorp APT repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/hashicorp.list
+    mode: "0644"
+    content: >-
+      deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg]
+      https://apt.releases.hashicorp.com {{ itaam_ubuntu_codename }} main
+
+- name: Install Vault
+  ansible.builtin.apt:
+    name: vault
+    state: present
+    update_cache: true
+
+- name: Create Vault data directory
+  ansible.builtin.file:
+    path: "{{ itaam_config_dir }}/vault-data"
+    state: directory
+    owner: vault
+    group: vault
+    mode: "0750"
+
+- name: Install Vault configuration
+  ansible.builtin.template:
+    src: vault.hcl.j2
+    dest: /etc/vault.d/vault.hcl
+    owner: vault
+    group: vault
+    mode: "0640"
+  notify: Restart vault
+
+- name: Enable Vault
+  ansible.builtin.service:
+    name: vault
+    state: started
+    enabled: true

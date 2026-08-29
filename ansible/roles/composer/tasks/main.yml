@@ -1,0 +1,16 @@
+---
+- name: Download Composer installer
+  ansible.builtin.get_url:
+    url: https://getcomposer.org/installer
+    dest: /tmp/composer-setup.php
+    mode: "0644"
+
+- name: Install Composer
+  ansible.builtin.command:
+    cmd: "php{{ itaam_php_version }} /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer"
+    creates: "{{ itaam_composer_path }}"
+
+- name: Remove Composer installer
+  ansible.builtin.file:
+    path: /tmp/composer-setup.php
+    state: absent

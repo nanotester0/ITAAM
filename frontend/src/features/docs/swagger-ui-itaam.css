@@ -1,0 +1,101 @@
+/*
+ * ITAAM overlay for Swagger UI.
+ *
+ * Upstream CSS is imported at mount time from `swagger-ui/dist/swagger-ui.css` (bundled, never
+ * a CDN). These rules remap that chrome onto semantic tokens so dark/light follow the rest of
+ * the console. The explorer is forced LTR (`dir="ltr"` on the mount node) because the contract
+ * is English; the surrounding shell still mirrors in Arabic and Persian.
+ */
+
+.itaam-swagger {
+  height: 100%;
+  background: var(--color-canvas);
+}
+
+.itaam-swagger .swagger-ui {
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+
+.itaam-swagger .swagger-ui .topbar,
+.itaam-swagger .swagger-ui .information-container .info .title small {
+  display: none;
+}
+
+.itaam-swagger .swagger-ui .info,
+.itaam-swagger .swagger-ui .info .title,
+.itaam-swagger .swagger-ui .info p,
+.itaam-swagger .swagger-ui .info li,
+.itaam-swagger .swagger-ui .scheme-container,
+.itaam-swagger .swagger-ui .opblock-tag,
+.itaam-swagger .swagger-ui .opblock .opblock-summary-description,
+.itaam-swagger .swagger-ui .opblock .opblock-section-header h4,
+.itaam-swagger .swagger-ui .tab li,
+.itaam-swagger .swagger-ui .response-col_status,
+.itaam-swagger .swagger-ui .response-col_description,
+.itaam-swagger .swagger-ui .model,
+.itaam-swagger .swagger-ui .model-title,
+.itaam-swagger .swagger-ui table thead tr th,
+.itaam-swagger .swagger-ui table tbody tr td,
+.itaam-swagger .swagger-ui .parameter__name,
+.itaam-swagger .swagger-ui .parameter__type,
+.itaam-swagger .swagger-ui label {
+  color: var(--color-text);
+}
+
+.itaam-swagger .swagger-ui .info .base-url,
+.itaam-swagger .swagger-ui .opblock-tag small,
+.itaam-swagger .swagger-ui .parameter__in {
+  color: var(--color-text-muted);
+}
+
+.itaam-swagger .swagger-ui .scheme-container,
+.itaam-swagger .swagger-ui .opblock,
+.itaam-swagger .swagger-ui .dialog-ux .modal-ux,
+.itaam-swagger .swagger-ui section.models {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  box-shadow: none;
+}
+
+.itaam-swagger .swagger-ui .opblock .opblock-section-header,
+.itaam-swagger .swagger-ui .opblock-body pre,
+.itaam-swagger .swagger-ui .highlight-code,
+.itaam-swagger .swagger-ui .microlight {
+  background: var(--color-surface-sunken) !important;
+  color: var(--color-text);
+}
+
+.itaam-swagger .swagger-ui input[type='text'],
+.itaam-swagger .swagger-ui input[type='password'],
+.itaam-swagger .swagger-ui input[type='search'],
+.itaam-swagger .swagger-ui textarea,
+.itaam-swagger .swagger-ui select {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+
+.itaam-swagger .swagger-ui .btn {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+}
+
+.itaam-swagger .swagger-ui .btn.execute {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  border-color: var(--color-accent);
+}
+
+.itaam-swagger .swagger-ui .filter-container input {
+  border-color: var(--color-border-strong);
+}
+
+.itaam-swagger .swagger-ui a {
+  color: var(--color-accent);
+}
+
+.itaam-swagger .swagger-ui svg {
+  fill: currentColor;
+}

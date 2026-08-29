@@ -1,0 +1,22 @@
+---
+- name: Rsync the working tree from the control node
+  ansible.posix.synchronize:
+    src: "{{ itaam_repo_root }}/"
+    dest: "{{ itaam_release_path }}/"
+    archive: true
+    delete: false
+    rsync_opts:
+      - "--exclude=.git"
+      - "--exclude=node_modules"
+      - "--exclude=vendor"
+      - "--exclude=frontend/dist"
+      - "--exclude=.env"
+      - "--exclude=.env.*"
+      - "--exclude=ansible/inventories/*/.passwords"
+
+- name: Application tree owned by the service user
+  ansible.builtin.file:
+    path: "{{ itaam_release_path }}"
+    owner: "{{ itaam_app_user }}"
+    group: "{{ itaam_app_group }}"
+    recurse: true

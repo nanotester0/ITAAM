@@ -1,0 +1,8 @@
+---
+itaam_app_env: staging
+itaam_app_debug: false
+itaam_tls_enabled: false
+itaam_vault_install: true
+itaam_kms_driver: hashicorp
+itaam_domain: itaam.staging.example.org
+itaam_app_url: "http://{{ itaam_domain }}"

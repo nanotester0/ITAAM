@@ -1,0 +1,39 @@
+{
+  "reveal": {
+    "show": "نمایش",
+    "hide": "پنهان",
+    "decrypting": "در حال رمزگشایی",
+    "hidesIn": "‏{{count}} ثانیه تا پنهان شدن",
+    "valueHidden": "گذرواژه پنهان است",
+    "valueVisible": "گذرواژه نمایش داده شد",
+    "noUsername": "نام کاربری ثبت نشده است",
+    "noPermission": "اجازهٔ نمایش ندارید",
+    "neverRotated": "هرگز تعویض نشده",
+    "rotatedOn": "تعویض در {{date}}",
+    "confirmTitle": "«{{label}}» نمایش داده شود؟",
+    "confirmBody": "گذرواژه رمزگشایی می‌شود و این اقدام در گزارش حسابرسی به نام حساب شما ثبت خواهد شد.",
+    "confirmAction": "نمایش گذرواژه",
+    "showAriaLabel": "نمایش گذرواژهٔ {{label}}",
+    "hideAriaLabel": "پنهان کردن گذرواژهٔ {{label}}",
+    "copyAriaLabel": "کپی گذرواژهٔ {{label}} در حافظه"
+  },
+  "credentialType": {
+    "password": "گذرواژه",
+    "api_key": "کلید API",
+    "ssh_private_key": "کلید SSH",
+    "certificate": "گواهی"
+  },
+  "errors": {
+    "generic": "نمایش گذرواژه ممکن نشد.",
+    "vault": {
+      "reveal_forbidden": "این دارایی به شما تخصیص داده نشده است.",
+      "credential_not_found": "این گذرواژه دیگر وجود ندارد.",
+      "decryption_failed": "بررسی یکپارچگی ناموفق بود. تیم امنیت مطلع شد.",
+      "key_unavailable": "سرویس کلید در دسترس نیست. کمی بعد تلاش کنید."
+    }
+  },
+  "list": {
+    "title": "گذرواژه‌ها",
+    "empty": "برای این دارایی گذرواژه‌ای ذخیره نشده است."
+  }
+}

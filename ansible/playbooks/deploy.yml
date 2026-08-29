@@ -1,0 +1,8 @@
+---
+- name: Deploy ITAAM application
+  hosts: app
+  gather_facts: true
+  tags: [deploy]
+  roles:
+    - role: itaam_app
+      when: itaam_runtime == "native"

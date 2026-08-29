@@ -1,0 +1,62 @@
+---
+- name: Require a Redis password
+  ansible.builtin.assert:
+    that:
+      - itaam_redis_password | length >= 16
+    fail_msg: >-
+      Set itaam_redis_password (length >= 16) in an ansible-vault file.
+      Redis holds sessions and queues; an open instance is a vault leak.
+
+- name: Install Redis
+  ansible.builtin.apt:
+    name: redis-server
+    state: present
+
+- name: Bind Redis to localhost
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "^#?bind "
+    line: "bind {{ itaam_redis_bind }} ::1"
+  notify: Restart redis
+
+- name: Enable protected mode
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "^#?protected-mode "
+    line: "protected-mode yes"
+  notify: Restart redis
+
+- name: Require a Redis password
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "^#?requirepass "
+    line: "requirepass {{ itaam_redis_password }}"
+  no_log: true
+  notify: Restart redis
+
+- name: Enable AOF persistence
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "^#?appendonly "
+    line: "appendonly yes"
+  notify: Restart redis
+
+- name: Cap Redis memory
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "^#?maxmemory "
+    line: "maxmemory {{ itaam_redis_maxmemory }}"
+  notify: Restart redis
+
+- name: Do not evict session or queue keys
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "^#?maxmemory-policy "
+    line: "maxmemory-policy noeviction"
+  notify: Restart redis
+
+- name: Enable Redis
+  ansible.builtin.service:
+    name: redis-server
+    state: started
+    enabled: true

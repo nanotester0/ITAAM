@@ -1,0 +1,57 @@
+---
+- name: Check for composer.lock
+  ansible.builtin.stat:
+    path: "{{ itaam_release_path }}/backend/composer.lock"
+  register: itaam_composer_lock
+
+- name: Check for artisan
+  ansible.builtin.stat:
+    path: "{{ itaam_release_path }}/backend/artisan"
+  register: itaam_artisan
+
+- name: Install Composer production dependencies
+  ansible.builtin.command:
+    cmd: composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+    chdir: "{{ itaam_release_path }}/backend"
+  become: true
+  become_user: "{{ itaam_app_user }}"
+  when: itaam_composer_lock.stat.exists
+  changed_when: true
+
+- name: Create Laravel writable paths
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ itaam_app_user }}"
+    group: "{{ itaam_app_group }}"
+    mode: "0770"
+  loop:
+    - "{{ itaam_release_path }}/backend/storage"
+    - "{{ itaam_release_path }}/backend/bootstrap/cache"
+  when: itaam_artisan.stat.exists
+
+- name: Run database migrations
+  ansible.builtin.command:
+    cmd: "php{{ itaam_php_version }} artisan migrate --force"
+    chdir: "{{ itaam_release_path }}/backend"
+  become: true
+  become_user: "{{ itaam_app_user }}"
+  when: itaam_artisan.stat.exists
+  register: itaam_migrate
+  changed_when: "'Nothing to migrate' not in itaam_migrate.stdout"
+
+- name: Seed role and permission matrix
+  ansible.builtin.command:
+    cmd: "php{{ itaam_php_version }} artisan db:seed --force --class=Database\\Seeders\\RolePermissionSeeder"
+    chdir: "{{ itaam_release_path }}/backend"
+  become: true
+  become_user: "{{ itaam_app_user }}"
+  when: itaam_artisan.stat.exists
+  changed_when: true
+
+- name: Skip Artisan because the Laravel skeleton is not in this tree
+  ansible.builtin.debug:
+    msg: >-
+      backend/artisan is absent. Frontend was deployed; PHP-FPM will 404 /api until
+      the Laravel skeleton and composer.lock are present. See docs/05-installation-ubuntu-26.04.md.
+  when: not itaam_artisan.stat.exists
