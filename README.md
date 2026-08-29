@@ -17,6 +17,7 @@ Read in order — each deliverable justifies its decisions against the stated pr
 | 2 | **[Database Schema & Models](docs/02-data-model.md)** | ERD, encrypted-field layout, RBAC tables, tamper-evident audit log, categorisation, i18n storage, indexing strategy |
 | 3 | **[Project Folder Structure](docs/03-project-structure.md)** | Module anatomy, enforced boundaries, frontend feature structure |
 | 4 | **[Credential Retrieval Flow](docs/04-credential-retrieval-flow.md)** | Complete backend + frontend implementation walkthrough |
+| 5 | **[Installation — Ubuntu 26.04 LTS](docs/05-installation-ubuntu-26.04.md)** | Step-by-step host install, Docker Engine + Compose, native PHP 8.3 / PostgreSQL 16 / Redis |
 
 The API contract lives in **[`api/openapi.yaml`](api/openapi.yaml)** (OpenAPI 3.1) and is the single
 source of truth from which the SPA's TypeScript types are generated.
@@ -54,10 +55,21 @@ npm run lint         # ESLint strict-type-checked, zero errors
 npm run build        # production bundle
 ```
 
-Full stack (requires Docker):
+Full stack (requires Docker). **Where the Docker files live:**
+
+| File | Role |
+|---|---|
+| [`docker-compose.yml`](docker-compose.yml) | Local topology: API, worker, SPA, PostgreSQL 16, Redis 7, Vault |
+| [`docker/api.Dockerfile`](docker/api.Dockerfile) | PHP 8.3-FPM + Nginx + Supervisor |
+| [`docker/spa.Dockerfile`](docker/spa.Dockerfile) | Node build → Nginx static |
+| [`docker/nginx/`](docker/nginx/) · [`docker/php/`](docker/php/) · [`docker/postgres/`](docker/postgres/) | Runtime hardening and DB extensions |
+
+Install Docker Engine on Ubuntu 26.04 and bring the stack up with the
+**[Ubuntu 26.04 installation guide](docs/05-installation-ubuntu-26.04.md)** (Path B). Short form:
 
 ```bash
-docker compose up --build
+docker compose up -d postgres redis vault   # data plane (works on this branch)
+docker compose up --build                   # full stack, once API/SPA images build
 # SPA http://localhost:5173 · API http://localhost:8080
 ```
 
